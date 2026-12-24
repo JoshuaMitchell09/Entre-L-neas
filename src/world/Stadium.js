@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { enhanceGrass } from '../gfx/Grass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as TX from '../gfx/Textures.js';
 import { Crowd } from './Crowd.js';
@@ -80,6 +81,7 @@ export class Stadium {
     const wet = this.game.env.wet;
     const gn = TX.noiseNormalMap('grass', 256, 24, 4, 5, true).clone(); gn.needsUpdate = true; gn.repeat.set((L + 2 * apron) / 1.6, (W + 2 * apron) / 1.6);
     this.pitchMat = new THREE.MeshStandardMaterial({ map: TX.pitchTexture(L, W, apron, wet, !!this.cfg.turf, !!this.cfg.track), normalMap: gn, normalScale: new THREE.Vector2(0.55, 0.55), roughness: wet ? 0.42 : 0.93, metalness: 0 });
+    enhanceGrass(this.pitchMat, { stripeW: (L + 2 * apron) / (this.cfg.turf ? 24 : 14), turf: !!this.cfg.turf });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(L + 2 * apron, W + 2 * apron), this.pitchMat);
     p.rotation.x = -Math.PI / 2; p.receiveShadow = true; this.group.add(p); this.pitch = p;
     // Banderines de esquina
@@ -302,13 +304,16 @@ export class Stadium {
     const total = seats.list.length;
     this.crowd = new Crowd(total + 10);
     const H = this.home.colors, A = this.away.colors;
-    const neutral = ['#f2f2f2', '#222222', '#4a6fa5', '#7a7a7a', '#c9b38a', '#2e7d32', '#8e44ad', '#e0e0e0'];
+    // Ropa común de la gente (tonos apagados: jeans, negro, gris, azul marino, beige…), pocos blancos puros
+    const neutral = ['#2b2b2e', '#1f2a44', '#3d4b63', '#5a5d63', '#7b7f86', '#8a7a62', '#b9ad95', '#d6d2c8', '#4f5b3e', '#6b3a3a', '#2f4f6f', '#3a3a3a'];
+    const jitter = (hex) => { const c = new THREE.Color(hex), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h + (Math.random() - 0.5) * 0.02, hsl.s * (0.75 + Math.random() * 0.25), Math.min(0.82, hsl.l * (0.78 + Math.random() * 0.3))); return c; };
     for (const s of seats.list) {
       let col;
       const awayEnd = s.x < -APRON_X + 1; // barra visitante en la cabecera oeste
       const r = Math.random();
       if (awayEnd) col = r < 0.75 ? (r < 0.5 ? A.primary : A.secondary) : neutral[Math.floor(Math.random() * neutral.length)];
       else col = r < 0.62 ? (r < 0.45 ? H.primary : H.secondary) : neutral[Math.floor(Math.random() * neutral.length)];
+      col = jitter(col);
       const barra = s.x > APRON_X && Math.abs(s.z) < 18;
       // La barra llega temprano; las filas de abajo se llenan antes que las de arriba
       const arrival = barra ? Math.random() * 0.55 : Math.min(1, Math.random() * 0.85 + Math.min(0.15, (s.row || 0) * 0.008));
@@ -407,7 +412,7 @@ export class Stadium {
     }
     // Iluminación de estadio
     const lampM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 0.1 }); this.game.env.register(lampM, 'emissiveIntensity', 0.1, 3, 'flood');
-    const glow = new THREE.SpriteMaterial({ map: TX.glowSprite('#fff2d8'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }); this.game.env.register(glow, 'opacity', 0, 0.9, 'flood');
+    const glow = new THREE.SpriteMaterial({ map: TX.glowSprite('#fff2d8'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }); this.game.env.register(glow, 'opacity', 0, 0.8, 'flood');
     if (cfg.lights === 'poles') this.buildPoleLights(lampM, glow);
     else if (cfg.lights === 'towers') {
       // Torres en las esquinas, fuera de la huella de los techos, y más altas que ellos (si no, el techo las tapa)
@@ -456,7 +461,7 @@ export class Stadium {
   buildArcRoofs() {
     const cfg = this.cfg, st = this.stands;
     const lampM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 0.1 }); this.game.env.register(lampM, 'emissiveIntensity', 0.1, 3, 'flood');
-    const glow = new THREE.SpriteMaterial({ map: TX.glowSprite('#fff2d8'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }); this.game.env.register(glow, 'opacity', 0, 0.9, 'flood');
+    const glow = new THREE.SpriteMaterial({ map: TX.glowSprite('#fff2d8'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }); this.game.env.register(glow, 'opacity', 0, 0.8, 'flood');
     const roofM = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.45, metalness: 0.15, flatShading: true, side: THREE.DoubleSide });
     const steel = stdMat('#e3e7eb', 0.4, 0.7), steel2 = stdMat('#b9c1c9', 0.45, 0.7);
     const half = APRON_X + this.D.end + 16, nu = 160, nv = 16, N = 16;

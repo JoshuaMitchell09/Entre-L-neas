@@ -48,24 +48,34 @@ export function pitchTexture(L = 105, W = 68, m = 8, wet = false, turf = false, 
     // Césped sintético: franjas más marcadas y uniformes, verde más saturado
     const stripes = turf ? 24 : 14, sw = (L + 2 * m) / stripes;
     for (let i = 0; i < stripes; i++) {
-      ctx.fillStyle = turf ? (i % 2 ? '#2c8a30' : '#3fa83c') : i % 2 ? (wet ? '#2c6a2a' : '#3f8a35') : (wet ? '#336f2f' : '#4a9a3d');
+      // Verdes naturales (poco saturados): el contraste de las franjas lo pone el shader según el ángulo de visión
+      ctx.fillStyle = turf ? (i % 2 ? '#357a30' : '#3c8636') : i % 2 ? (wet ? '#2e5f28' : '#3d6f2d') : (wet ? '#33652c' : '#437731');
       ctx.fillRect(i * sw * ppm, 0, sw * ppm + 1, TH);
     }
     // Ruido de hierba
     const img = ctx.getImageData(0, 0, TW, TH), d = img.data;
     for (let i = 0; i < d.length; i += 4) {
-      const n = (rnd() - 0.5) * 26;
-      d[i] += n * 0.6; d[i + 1] += n; d[i + 2] += n * 0.4;
+      const n = (rnd() - 0.5) * 20, y = (rnd() - 0.5) * 10;
+      d[i] += n * 0.6 + y; d[i + 1] += n; d[i + 2] += n * 0.35;
     }
     ctx.putImageData(img, 0, 0);
     // Desgaste en áreas (zonas más claras/terrosas)
     const wear = (x, y, r, a) => {
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(140,120,70,${a})`); g.addColorStop(1, 'rgba(140,120,70,0)');
+      g.addColorStop(0, `rgba(122,98,58,${a})`); g.addColorStop(0.55, `rgba(128,112,64,${a * 0.45})`); g.addColorStop(1, 'rgba(140,120,70,0)');
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
     };
     const X = (x) => (x + L / 2 + m) * ppm, Y = (z) => (z + W / 2 + m) * ppm;
-    if (!turf) { wear(X(-L / 2 + 3), Y(0), 5 * ppm, 0.35); wear(X(L / 2 - 3), Y(0), 5 * ppm, 0.35); wear(X(0), Y(0), 6 * ppm, 0.15); }
+    if (!turf) {
+      // Desgaste realista: área chica, punto penal, círculo central y la banda por donde corren los asistentes
+      for (const s of [-1, 1]) {
+        wear(X(s * (L / 2 - 2.5)), Y(0), 4.5 * ppm, 0.42); wear(X(s * (L / 2 - 1)), Y(0), 2.6 * ppm, 0.4);
+        wear(X(s * (L / 2 - 11)), Y(0), 1.6 * ppm, 0.3);
+        for (let k = 0; k < 6; k++) wear(X(s * (L / 2 - 3 - rnd() * 8)), Y((rnd() - 0.5) * 12), (1.5 + rnd() * 2) * ppm, 0.12);
+      }
+      wear(X(0), Y(0), 5 * ppm, 0.14);
+      for (let x = -L / 4; x <= L / 4; x += 4) { wear(X(x - L / 4), Y(-W / 2 - 1.2), 1.6 * ppm, 0.12); wear(X(x + L / 4), Y(W / 2 + 1.2), 1.6 * ppm, 0.12); }
+    }
     // Pista de atletismo (Estadio Nacional): tartán rojo con carriles, una franja de grama junto a la cancha
     if (track) {
       const g0 = 2.2;
@@ -297,8 +307,11 @@ export function glowSprite(color = '#ffffff') {
   return cached('glow' + color, () => {
     const c = makeCanvas(128, 128), ctx = c.getContext('2d');
     const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, color); g.addColorStop(0.2, color + 'cc'); g.addColorStop(0.5, color + '33'); g.addColorStop(1, color + '00');
+    // Núcleo pequeño e intenso con halo tenue (como el reflejo de un foco en un lente), más un destello horizontal leve
+    g.addColorStop(0, color); g.addColorStop(0.07, color + 'ee'); g.addColorStop(0.2, color + '50'); g.addColorStop(0.5, color + '12'); g.addColorStop(1, color + '00');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    const st = ctx.createLinearGradient(0, 0, 128, 0); st.addColorStop(0, color + '00'); st.addColorStop(0.5, color + '70'); st.addColorStop(1, color + '00');
+    ctx.fillStyle = st; ctx.fillRect(0, 63, 128, 2);
     return toTex(c, { wrap: false });
   });
 }

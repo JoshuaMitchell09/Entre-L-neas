@@ -1,5 +1,6 @@
 import { clamp } from '../core/MathUtil.js';
 import { TIERS, tierOf, MAIL_CONTACTS, MAIL_BY_TIER, CHAPTERS } from './Tiers.js';
+import { StoryArc, freshArc } from './StoryArc.js';
 
 // Calendario de eventos de la carrera. Cada evento define estadio, clima, hora y el encargo del editor.
 export const EVENTS = [
@@ -85,13 +86,14 @@ export const CONTRACTS = [
 ];
 
 export class Career {
-  constructor(game) { this.game = game; this.reset(); }
+  constructor(game) { this.game = game; this.storyArc = new StoryArc(this); this.reset(); }
   reset() {
     this.money = 25000; this.reputation = 0; this.completed = []; this.contract = 'freelance'; this.event = null; this.sessionId = null;
     this.stats = { photos: 0, delivered: 0, best: 0, goals: 0, saves: 0, events: 0, earned: 0, infractions: 0, covers: 0 };
     this.history = []; this.day = 1; this.offersSeen = [];
     // Modo historia: etapa actual, correos y capítulos
     this.tier = 0; this.flags = {}; this.mail = { contacts: [], sent: [], inbox: [] }; this.pendingChapter = 1; this.chaptersSeen = [];
+    this.arc = freshArc();
   }
   get tierInfo() { return TIERS[this.tier] || TIERS[3]; }
   doneInTier(i) { return this.completed.filter((id) => { const e = EVENTS.find((x) => x.id === id); return e && tierOf(e) === i; }).length; }
@@ -102,7 +104,7 @@ export class Career {
     if (this.tier === 0 && this.doneInTier(0) >= 2) unlockMail('menores', 'diego', 'Maeee 🔥 el profe Andrés, el de las ligas menores del Tibás, vio tus fotos en Lente y preguntó por vos. Te paso el correo: ligasmenores@deportivotibas.cr. ¡Escribile desde el Correo del cel!');
     if (this.tier === 1 && this.doneInTier(1) >= 2) unlockMail('llano', 'kendall', 'Le enseñé sus fotos de los juveniles a Karla Méndez, la de prensa de Atlético El Llano. Andan buscando fotógrafo para la Segunda. Escríbale: prensa@atleticoelllano.cr');
     if (this.tier === 2 && this.doneInTier(2) >= 2) unlockMail('ascenso', 'kendall', 'Ricardo Solano, el editor de Ascenso Total, me preguntó quién tomaba las fotos de El Llano. Le di su nombre. Escríbale a redaccion@ascensototal.cr, no se le duerma.');
-    if (this.tier === 3 && this.doneInTier(3) >= 3 && this.reputation >= 30) { this.tier = 4; this.pendingChapter = 5; ph?.receive('editor', 'Ricardo: te inscribí para cubrir la Copa Centroamericana. Acreditación internacional, rivales de toda la región. Revisá la redacción.'); }
+    if (this.tier === 3 && this.doneInTier(3) >= 3 && this.reputation >= 30) { this.tier = 4; this.pendingChapter = 5; this.storyArc.mark('🏆', 'Te inscribieron para cubrir la Copa Centroamericana'); ph?.receive('editor', 'Ricardo: te inscribí para cubrir la Copa Centroamericana. Acreditación internacional, rivales de toda la región. Revisá la redacción.'); }
     if (this.tier === 4 && this.doneInTier(4) >= 1) unlockMail('sele', 'editor', 'Ricardo: la Selección abre acreditaciones para la eliminatoria. Escribile a Lucía Brenes (prensa@seleccion.cr). Con lo que has hecho en la copa, tenés chance.');
     return out;
   }
@@ -123,7 +125,8 @@ export class Career {
       m.status = ok ? 'yes' : 'no';
       const name = this.game.playerName || 'Fotógrafo';
       this.mail.inbox.unshift({ from: m.id, subject: 'RE: ' + C.subject, text: (ok ? C.yes : C.no).replaceAll('{name}', name), at: now, read: false, ok });
-      if (ok && this.tier < C.unlocks) { this.tier = C.unlocks; this.pendingChapter = C.unlocks + 1; }
+      if (ok && this.tier < C.unlocks) { this.tier = C.unlocks; this.pendingChapter = C.unlocks + 1; this.storyArc.mark('📧', `${C.name} aceptó tu correo: nueva etapa, ${TIERS[C.unlocks].name}`); }
+      else if (!ok) this.storyArc.mark('✉️', `${C.name} te dijo que no… por ahora`);
       res.push({ id: m.id, ok });
     }
     return res;
@@ -185,9 +188,11 @@ export class Career {
       this.officialOffer = { eventId: nxt.id, team: nxt.home };
       this.game.phone?.receive('editor', `Ricardo: me escribieron de ${this.game.teamName(nxt.home)}. Su fotógrafo oficial se enfermó y te quieren a vos para «${nxt.title}». Acceso a vestuarios, palcos y todo el estadio. Revisá la redacción.`);
     }
-    return { rep, money, lines, prevRep, newRep: this.reputation, photos: photos.length };
+    const res = { rep, money, lines, prevRep, newRep: this.reputation, photos: photos.length };
+    if (!abandoned && this.event && this.event.id !== 'arcade') { try { res.arc = this.storyArc.afterSettle(photos, scores, this.event, res); } catch (e) { console.warn('arc', e); } }
+    return res;
   }
-  serialize() { return { tier: this.tier, flags: this.flags, mail: this.mail, pendingChapter: this.pendingChapter, chaptersSeen: this.chaptersSeen, money: this.money, reputation: this.reputation, completed: this.completed, contract: this.contract, stats: this.stats, history: this.history, day: this.day, offersSeen: this.offersSeen, officialOffer: this.officialOffer || null }; }
+  serialize() { return { arc: this.arc, tier: this.tier, flags: this.flags, mail: this.mail, pendingChapter: this.pendingChapter, chaptersSeen: this.chaptersSeen, money: this.money, reputation: this.reputation, completed: this.completed, contract: this.contract, stats: this.stats, history: this.history, day: this.day, offersSeen: this.offersSeen, officialOffer: this.officialOffer || null }; }
   load(d) {
     if (!d) return; Object.assign(this, d);
     // Partidas anteriores al modo historia por etapas: siguen en la Primera (con las etapas previas abiertas)
@@ -196,6 +201,6 @@ export class Career {
       this.flags = { metMariana: true, metKendall: true, legacy: true }; this.pendingChapter = null; this.chaptersSeen = [1, 2, 3, 4];
       this.mail = { contacts: [], sent: [], inbox: [] };
     }
-    this.mail ||= { contacts: [], sent: [], inbox: [] }; this.flags ||= {}; this.chaptersSeen ||= [];
+    this.mail ||= { contacts: [], sent: [], inbox: [] }; this.flags ||= {}; this.chaptersSeen ||= []; this.arc ||= freshArc();
   }
 }

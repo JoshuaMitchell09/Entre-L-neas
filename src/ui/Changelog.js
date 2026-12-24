@@ -1,13 +1,18 @@
 import { h } from './dom.js';
 
 // Notas de la versión: se muestran al abrir el juego cuando hay una versión nueva (y desde «Novedades» en el menú).
-export const VERSION = '0.10.1';
+export const VERSION = '0.11.0';
 export const AUTHOR = 'MitchellsVisuals';
 export const COPYRIGHT = `© ${new Date().getFullYear()} ${AUTHOR}. Todos los derechos reservados.`;
 
 export const CHANGELOG = {
-  date: 'Noviembre 2026',
+  date: 'Diciembre 2026',
   news: [
+    ['🌿', 'Gráficos más realistas', 'Césped con franjas de corte que cambian según el ángulo (como en la tele), manchas y desgaste en las áreas, cielo azul más profundo, cordillera con relieve, cielo nocturno con estrellas, destellos de focos más limpios y público con ropa más variada.'],
+    ['📰', 'Portadas con tu foto', 'Tu mejor foto abre la publicación de tu etapa (Lente, Semillero, El Barrio Deportivo, Ascenso Total, El Marcador) con un titular propio.'],
+    ['🎯', 'Rival: Esteban Mora', 'Otro fotógrafo que sube al mismo tiempo que vos. Cada cobertura es un duelo, y te escribe al celular cuando gana… o cuando pierde.'],
+    ['🏅', 'Premios', '«Foto del mes» cada tres coberturas y la «Foto del año» al final de la historia.'],
+    ['📖', 'Tu historia', 'Línea de tiempo con los momentos de tu carrera, tus portadas, premios y el marcador contra tu rival. Y el evaluador de cada etapa te deja una crítica después de cada entrega.'],
     ['📖', 'Modo historia por etapas', 'Empezás tomándole fotos a tus amigos en el fut 7 y el fut 5, escribís correos desde el celular a ligas menores, la Segunda y Ascenso Total, y subís hasta la Selección Nacional. Con capítulos que cuentan el camino del fotógrafo.'],
     ['⚽', 'Fut 5 y fut 7', 'Complejos con canchas sintéticas cercadas con malla y partidos de 5 y 7 por lado.'],
     ['🇨🇷', 'Estadio Nacional y la Selección', 'El último paso de la carrera: cubrir a Costa Rica en eliminatorias.'],
@@ -25,6 +30,9 @@ export const CHANGELOG = {
     ['📱', 'Grabar con el celular', 'Videos en horizontal o vertical para presentar tus mejores tomas.'],
   ],
   fixes: [
+    'El cielo de día ya no se ve blanco lechoso y las montañas ya no son siluetas planas.',
+    'De noche las montañas y las casas lejanas ya no aparecen iluminadas como si fuera de día.',
+    'Los destellos de los focos ya no tapan las graderías con un halo gigante.',
     'La memoria de video ya no crece en cada partido: se liberan jugadores, texturas, materiales y esqueletos al cambiar de nivel (antes quedaban ~100 texturas por partido).',
     'Rendimiento: el público usa casi la mitad de triángulos y solo 3 luces puntuales siguen al jugador (antes 11 a la vez).',
     'Los NPC lejanos se animan con menos frecuencia y la pantalla de la cámara no se dibuja con el juego en pausa.',
