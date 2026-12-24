@@ -241,7 +241,8 @@ export class Game {
       const n = c.pendingChapter; c.chaptersSeen.push(n); c.pendingChapter = null; this.chapterShowing = true;
       await showChapter(this.ui, n); this.chapterShowing = false; this.saves.save('auto'); this.screens.hubRender?.();
     }
-    if (c.completed.includes('sel4') && !c.flags.epilogue) { c.flags.epilogue = true; this.chapterShowing = true; await showChapter(this.ui, 'epilogo'); this.chapterShowing = false; this.saves.save('auto'); }
+    if (c.completed.includes('sel4') && !c.flags.epilogue) { c.flags.epilogue = true;
+      { const b = c.storyArc.bestCover(); if (b) { const prize = 150000; c.money += prize; c.arc.awards.unshift({ kind: 'anio', head: b.head, score: b.score, day: c.day, prize }); c.storyArc.mark('🏆', `FOTO DEL AÑO: «${b.head}» (${b.score}/100)`); this.ui.toast(`🏆 Tu foto «${b.head}» ganó la Foto del Año. Premio ₡${prize.toLocaleString('es-CR')}`, 'mission', 6000); } } this.chapterShowing = true; await showChapter(this.ui, 'epilogo'); this.chapterShowing = false; this.saves.save('auto'); }
   }
   mailCheck() {
     const res = this.career.mailTick();

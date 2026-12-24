@@ -418,7 +418,7 @@ export class Screens {
       right.append(h('div', { class: 'card' }, h('div', { class: 'h3' }, g.playerName), h('div', {}, c.title), h('div', { class: 'repbar', style: { margin: '8px 0' } }, h('i', { style: { width: c.reputation + '%' } })),
         h('div', { class: 'stat' }, h('span', {}, 'Reputación'), h('b', {}, Math.round(c.reputation))), h('div', { class: 'stat' }, h('span', {}, 'Dinero'), h('b', {}, formatMoney(c.money))),
         h('div', { class: 'stat' }, h('span', {}, c.tier >= 3 ? 'Contrato' : 'Situación'), h('b', {}, c.tier >= 3 ? CONTRACTS.find((x) => x.id === c.contract).name : 'Independiente (sin contrato)')),
-        h('div', { style: { display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' } }, h('button', { class: 'btn small', onclick: () => this.pause('inventario') }, 'Mochila / equipo'), h('button', { class: 'btn small', onclick: () => this.pause('galeria') }, 'Archivo de fotos'), h('button', { class: 'btn small', onclick: () => this.pause('perfil') }, 'Perfil'), h('button', { class: 'btn small', onclick: () => this.pause('guardar') }, 'Guardar'))));
+        h('div', { style: { display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' } }, h('button', { class: 'btn small', onclick: () => this.pause('inventario') }, 'Mochila / equipo'), h('button', { class: 'btn small', onclick: () => this.pause('galeria') }, 'Archivo de fotos'), h('button', { class: 'btn small', onclick: () => this.pause('perfil') }, 'Perfil'), h('button', { class: 'btn small', onclick: () => this.storyScreen(() => this.hub()) }, '📖 Tu historia'), h('button', { class: 'btn small', onclick: () => this.pause('guardar') }, 'Guardar'))));
       for (const o of c.offers()) right.append(h('div', { class: 'card', style: { marginTop: '10px', borderColor: 'var(--accent)' } }, h('div', { class: 'h3' }, 'Nueva oferta de contrato'), h('b', {}, o.name), h('div', { class: 'muted', style: { margin: '4px 0 8px' } }, o.desc),
         h('button', { class: 'btn primary small', onclick: () => { c.contract = o.id; g.audio?.ui('mission'); g.ui.toast(`Firmaste: ${o.name}`, 'mission'); g.saves.save('auto'); render(); } }, 'Firmar contrato')));
       right.append(this.shop(render));
@@ -450,6 +450,44 @@ export class Screens {
         : [h('div', { class: 'muted', style: { fontSize: '12px' } }, 'No tenés equipo libre para vender.')]));
     return box;
   }
+  // Portada, duelo con el rival, premio y crítica del evaluador (modo historia)
+  arcCards(arc) {
+    if (!arc) return [];
+    const out = [], d = new Date(), fecha = d.toLocaleDateString('es-CR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    if (arc.cover) {
+      const C = arc.cover, P = C.pub;
+      out.push(h('div', { class: 'np' + (P.paper ? '' : ' social') },
+        P.paper ? h('div', { class: 'np-mast', style: { borderColor: P.color } }, h('div', { class: 'np-name', style: { color: P.color } }, P.name), h('div', { class: 'np-meta' }, h('span', {}, P.sub), h('span', {}, fecha), h('span', {}, '₡500')))
+          : h('div', { class: 'np-mast social' }, h('div', { class: 'np-name' }, '🔥 ', P.name), h('div', { class: 'np-meta' }, h('span', {}, P.sub), h('span', {}, `${(1200 + Math.round(C.score * 87)).toLocaleString('es-CR')} me gusta`))),
+        h('div', { class: 'np-head' }, C.head),
+        h('img', { class: 'np-img', src: C.photo.thumb }),
+        h('div', { class: 'np-cap' }, C.sub, h('b', { style: { float: 'right' } }, `${C.score}/100`))));
+    }
+    const row = h('div', { class: 'arc-row' });
+    if (arc.duel) { const D = arc.duel; row.append(h('div', { class: 'arc-card ' + (D.win ? 'win' : 'lose') }, h('div', { class: 'k' }, '🎯 DUELO CON ESTEBAN MORA'), h('div', { class: 't' }, D.win ? '¡Le ganaste!' : 'Esta vez ganó él'),
+      h('div', { class: 'duel' }, h('span', {}, 'Vos ', h('b', {}, D.you)), h('span', { class: 'muted' }, 'vs'), h('span', {}, h('b', {}, D.him), ' Esteban')), h('div', { class: 'muted', style: { fontSize: '12px' } }, `Historial: ${D.w} ganados · ${D.l} perdidos`))); }
+    if (arc.award) { const A = arc.award; row.append(h('div', { class: 'arc-card award' }, h('div', { class: 'k' }, '🏅 ' + A.title), h('div', { class: 't' }, `«${A.head}»`), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${A.score}/100 · Premio ${formatMoney(A.prize)} · +3 reputación`))); }
+    if (arc.critique) { const Q = arc.critique; row.append(h('div', { class: 'arc-card quote' }, h('div', { class: 'qa', style: { background: Q.color } }, Q.initials), h('div', {}, h('div', { class: 'k' }, `${Q.who.toUpperCase()} · ${Q.role}`), h('div', { class: 'q' }, `“${Q.text}”`)))); }
+    if (row.children.length) out.push(row);
+    return out;
+  }
+  // Tu historia: línea de tiempo, portadas, premios y el duelo con el rival
+  storyScreen(onBack) {
+    const g = this.game, c = g.career, A = c.arc || {}, r = A.rival || { w: 0, l: 0 };
+    const el = h('div', { class: 'screen' }, h('div', { class: 'panel results', style: { maxWidth: '980px' } },
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }, h('div', {}, h('div', { class: 'muted', style: { letterSpacing: '2px', fontSize: '12px' } }, `${TIERS[c.tier].name.toUpperCase()} · DÍA ${c.day}`), h('div', { class: 'h1' }, 'TU HISTORIA')),
+        h('button', { class: 'btn', onclick: () => { this.ui.closeScreen(); onBack?.(); } }, '‹ Volver')),
+      h('div', { class: 'arc-row' },
+        h('div', { class: 'arc-card' }, h('div', { class: 'k' }, '📰 PORTADAS'), h('div', { class: 't' }, String(A.covers?.length || 0))),
+        h('div', { class: 'arc-card award' }, h('div', { class: 'k' }, '🏅 PREMIOS'), h('div', { class: 't' }, String(A.awards?.length || 0))),
+        h('div', { class: 'arc-card ' + (r.w >= r.l ? 'win' : 'lose') }, h('div', { class: 'k' }, '🎯 VS ESTEBAN MORA'), h('div', { class: 't' }, `${r.w} – ${r.l}`)),
+        h('div', { class: 'arc-card' }, h('div', { class: 'k' }, '⭐ MEJOR FOTO'), h('div', { class: 't' }, String(Math.round(c.stats.best || 0))))),
+      h('div', { class: 'story-cols' },
+        h('div', {}, h('div', { class: 'h3' }, 'Momentos de tu carrera'), ...(A.timeline?.length ? A.timeline.map((m) => h('div', { class: 'tl-item' }, h('span', { class: 'tl-ic' }, m.icon), h('div', {}, h('div', {}, m.text), h('div', { class: 'muted', style: { fontSize: '11px' } }, `Día ${m.day}`)))) : [h('div', { class: 'muted' }, 'Tu historia apenas empieza. Cubrí tu primer partido.')])),
+        h('div', {}, h('div', { class: 'h3' }, 'Portadas y publicaciones'), ...(A.covers?.length ? A.covers.slice(0, 14).map((x) => h('div', { class: 'tl-item' }, h('span', { class: 'tl-ic' }, '📰'), h('div', {}, h('b', {}, `«${x.head}»`), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${x.pub} · ${x.event} · ${x.score}/100`)))) : [h('div', { class: 'muted' }, 'Todavía no tenés portadas. Una foto de calidad alta abre la publicación de tu etapa.')]),
+          A.awards?.length ? h('div', { class: 'h3', style: { marginTop: '12px' } }, 'Premios') : null, ...(A.awards || []).map((x) => h('div', { class: 'tl-item' }, h('span', { class: 'tl-ic' }, x.kind === 'anio' ? '🏆' : '🏅'), h('div', {}, h('b', {}, x.kind === 'anio' ? 'Foto del año' : 'Foto del mes'), h('div', { class: 'muted', style: { fontSize: '12px' } }, `«${x.head}» · ${x.score}/100`))))))));
+    this.ui.openScreen('story', el);
+  }
   // ================= RESULTADOS =================
   results(res, photos, onContinue) {
     const g = this.game;
@@ -465,7 +503,8 @@ export class Screens {
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '20px' } },
         h('div', {}, h('div', { class: 'muted', style: { letterSpacing: '2px', fontSize: '12px' } }, (g.career.event ? TIERS[g.career.available().find((x) => x.id === g.career.event.id)?.tierIdx ?? 3] : TIERS[3]).evaluator.title), h('div', { class: 'h1' }, 'RESULTADOS'), h('div', { class: 'muted' }, g.career.currentEventName())),
         h('div', { style: { textAlign: 'right' } }, h('div', { class: 'bigscore', style: { color: res.rep >= 0 ? 'var(--good)' : 'var(--bad)' } }, `${res.rep >= 0 ? '+' : ''}${res.rep}`), h('div', { class: 'muted' }, `Reputación ${res.prevRep} → ${res.newRep}`), h('div', { style: { fontSize: '22px', fontWeight: 700, marginTop: '6px' } }, `+ ${formatMoney(res.money)}`))),
-      best ? h('div', { class: 'card', style: { margin: '16px 0', display: 'grid', gridTemplateColumns: '300px 1fr', gap: '16px', borderColor: 'var(--accent)' } }, h('img', { src: best.thumb, style: { width: '100%', borderRadius: '8px' } }),
+      ...this.arcCards(res.arc),
+      best && !res.arc?.cover ? h('div', { class: 'card', style: { margin: '16px 0', display: 'grid', gridTemplateColumns: '300px 1fr', gap: '16px', borderColor: 'var(--accent)' } }, h('img', { src: best.thumb, style: { width: '100%', borderRadius: '8px' } }),
         h('div', {}, h('div', { class: 'h3' }, 'La foto de la jornada'), h('div', { style: { fontSize: '18px', fontWeight: 700 } }, `“${(best.editedEval || best.eval).label}: ${g.photos.finalScore(best)}/100”`), h('div', { style: { marginTop: '6px', lineHeight: 1.5 } }, best.eval.comments.join(' ')))) : null,
       h('div', { class: 'h3' }, 'Desglose de reputación'), ...res.lines.map(([t, v]) => h('div', { class: 'stat' }, h('span', {}, t), h('b', { style: { color: v >= 0 ? 'var(--good)' : 'var(--bad)' } }, `${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}`))),
       h('div', { class: 'h3', style: { marginTop: '16px' } }, `Fotografías entregadas (${photos.length})`), list,

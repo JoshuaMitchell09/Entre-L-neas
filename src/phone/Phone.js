@@ -19,6 +19,7 @@ export const CONTACTS = [
   { id: 'kendall', name: 'Kendall Rojas', sub: 'mentor', emoji: '📷', color: '#4a5d23' },
   { id: 'mariana', name: 'Mariana Quesada', sub: 'prensa de la Liga', emoji: '🗂️', color: '#0b3d91' },
   { id: 'editor', name: 'Ricardo Solano', sub: 'editor · Ascenso Total', emoji: '📰', color: '#c8102e' },
+  { id: 'esteban', name: 'Esteban Mora', sub: 'fotógrafo rival', emoji: '🎯', color: '#6c757d' },
 ];
 const C = Object.fromEntries(CONTACTS.map((c) => [c.id, c]));
 const FEED_FANS = ['@lamorada_pura', '@barra_sur_cr', '@futbol_tico', '@pura_liga', '@el_profe_del_futbol', '@mae_futbolero', '@la_gradería', '@cr_deportes'];

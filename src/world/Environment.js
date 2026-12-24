@@ -19,10 +19,10 @@ export const TIME_PRESETS = {
 // Claves por hora: elevación/azimut del sol, temperatura, intensidades, EV solar, exposición, niebla, cielo, focos, nocturnidad.
 const KEYS = [
   { h: 6.0, elev: -6, az: 95, K: 3000, sunI: 0.2, hemi: 0.3, ev: 9, exp: 1.0, fog: 0x7a7c8c, turb: 4, ray: 1.5, flood: 1, night: 0.5, cloud: 0xb39aa8 },
-  { h: 8.0, elev: 22, az: 105, K: 4600, sunI: 2.6, hemi: 1.0, ev: 13.8, exp: 0.66, fog: 0xc8d4e0, turb: 5, ray: 1.5, flood: 0, night: 0, cloud: 0xfff4ea },
-  { h: 13.0, elev: 64, az: 190, K: 5700, sunI: 3.3, hemi: 1.25, ev: 14.8, exp: 0.62, fog: 0xbfd3e6, turb: 6, ray: 1.2, flood: 0, night: 0, cloud: 0xffffff },
-  { h: 16.0, elev: 36, az: 235, K: 5300, sunI: 3.1, hemi: 1.15, ev: 14.3, exp: 0.64, fog: 0xc3d2df, turb: 6.5, ray: 1.4, flood: 0, night: 0, cloud: 0xfffaf2 },
-  { h: 17.3, elev: 12, az: 250, K: 4200, sunI: 2.6, hemi: 0.9, ev: 12.6, exp: 0.75, fog: 0xe8c3a0, turb: 8, ray: 2.2, flood: 0.25, night: 0, cloud: 0xffd2b0 },
+  { h: 8.0, elev: 22, az: 105, K: 4600, sunI: 2.6, hemi: 1.0, ev: 13.8, exp: 0.66, fog: 0xc8d4e0, turb: 3.2, ray: 1.9, flood: 0, night: 0, cloud: 0xfff4ea },
+  { h: 13.0, elev: 64, az: 190, K: 5700, sunI: 3.3, hemi: 1.25, ev: 14.8, exp: 0.62, fog: 0xbfd3e6, turb: 2.4, ray: 1.7, flood: 0, night: 0, cloud: 0xffffff },
+  { h: 16.0, elev: 36, az: 235, K: 5300, sunI: 3.1, hemi: 1.15, ev: 14.3, exp: 0.64, fog: 0xc3d2df, turb: 3.0, ray: 1.9, flood: 0, night: 0, cloud: 0xfffaf2 },
+  { h: 17.3, elev: 12, az: 250, K: 4200, sunI: 2.6, hemi: 0.9, ev: 12.6, exp: 0.75, fog: 0xe8c3a0, turb: 5.5, ray: 2.6, flood: 0.25, night: 0, cloud: 0xffd2b0 },
   { h: 17.8, elev: 4, az: 255, K: 3300, sunI: 2.0, hemi: 0.7, ev: 11.3, exp: 0.88, fog: 0xe0a888, turb: 10, ray: 3, flood: 0.7, night: 0.15, cloud: 0xffa98f },
   { h: 18.15, elev: -3, az: 258, K: 2900, sunI: 0.35, hemi: 0.35, ev: 9.6, exp: 0.98, fog: 0x6a5a70, turb: 6, ray: 1.5, flood: 1, night: 0.55, cloud: 0x8a6a8a },
   { h: 18.6, elev: -14, az: 262, K: 5200, sunI: 0, hemi: 0.14, ev: 4, exp: 1.05, fog: 0x101622, turb: 2, ray: 0.3, flood: 1, night: 1, cloud: 0x1a1f2a },
@@ -45,11 +45,19 @@ function sampleKeys(h) {
   return o;
 }
 
+// El Sky de three entrega color ya «gamma-corregido»; al pasar otra vez por el tonemapping se ve lechoso.
+// Lo llevamos a lineal (cielo azul más profundo, horizonte claro) con una ganancia suave.
+function deepSky(sky) {
+  const m = sky.material;
+  m.fragmentShader = m.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( pow( retColor, vec3( 1.9 ) ) * 1.25, 1.0 );');
+  m.needsUpdate = true; return sky;
+}
+
 export class Environment {
   constructor(game) {
     this.game = game; this.scene = game.scene;
     this.group = new THREE.Group(); this.scene.add(this.group);
-    this.sky = new Sky(); this.sky.scale.setScalar(4000); this.group.add(this.sky);
+    this.sky = deepSky(new Sky()); this.sky.scale.setScalar(4000); this.group.add(this.sky);
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03;
     this.group.add(this.sun); this.group.add(this.sun.target);
@@ -62,6 +70,16 @@ export class Environment {
       new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.BackSide }));
     this.clouds.renderOrder = -1; this.group.add(this.clouds);
     this.scene.fog = new THREE.Fog(0xbfd3e6, 280, 2600);
+    // Cielo nocturno: degradado con el resplandor anaranjado de la ciudad en el horizonte y estrellas tenues
+    this.nightSky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { uTop: { value: new THREE.Color(0x02040a) }, uHor: { value: new THREE.Color(0x1c1e26) }, uGlow: { value: new THREE.Color(0x3a2a22) } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 uTop, uHor, uGlow; varying vec3 vD; void main(){ float h = clamp(vD.y, 0.0, 1.0); vec3 c = mix(uHor, uTop, pow(h, 0.45)); c += uGlow * pow(1.0 - h, 10.0) * 0.8; gl_FragColor = vec4(c, 1.0); }' }));
+    this.nightSky.renderOrder = -2; this.nightSky.visible = false; this.group.add(this.nightSky);
+    { const N = 1400, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const a = Math.random() * Math.PI * 2, y = 0.12 + Math.random() * 0.88, r = Math.sqrt(1 - y * y); p.set([Math.cos(a) * r * 2800, y * 2800, Math.sin(a) * r * 2800], i * 3); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcfd8ff, size: 1.3, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.7, depthWrite: false }));
+      this.stars.visible = false; this.group.add(this.stars); }
     this.registry = []; this.floodFactor = 0; this.nightFactor = 0; this.lights = [];
   }
   // Materiales/objetos que cambian con la noche o con el encendido de focos (vallas LED, lámparas, ventanas…).
@@ -75,7 +93,7 @@ export class Environment {
   buildEnvMap() {
     const es = new THREE.Scene(), night = this.nightFactor > 0.6;
     if (!night) {
-      const sky = new Sky(); sky.scale.setScalar(1000);
+      const sky = deepSky(new Sky()); sky.scale.setScalar(1000);
       for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) sky.material.uniforms[k].value = this.sky.material.uniforms[k].value;
       sky.material.uniforms.sunPosition.value.copy(this.sunDir); es.add(sky);
       const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 24), new THREE.MeshBasicMaterial({ color: this.weather === 'rain' ? 0x1e2a1e : 0x2f4a2a }));
@@ -136,6 +154,7 @@ export class Environment {
     u.sunPosition.value.copy(sunDir);
     this.sky.visible = S.elev > -9;
     this.scene.background = S.elev > -9 ? null : new THREE.Color(0x05080f);
+    this.nightSky.visible = S.elev <= -9; this.stars.visible = S.elev <= -6 && W.cloud < 0.5; this.stars.material.opacity = clamp((-S.elev - 6) / 8, 0, 1) * 0.7;
     this.floodFactor = this.lights.length ? clamp(S.flood + (this.weather === 'rain' ? 0.4 : 0), 0, 1) : 0;
     this.nightFactor = S.night;
     // Sol vs. "sol" de los focos (direccional para las sombras nocturnas)
@@ -203,6 +222,7 @@ export class Environment {
     this.sun.target.position.copy(c);
     this.sun.position.copy(c).addScaledVector(this.sunDir, 200);
     this.clouds.rotation.y = time * 0.002;
+    this.nightSky.position.copy(cameraPos); this.stars.position.copy(cameraPos);
     if (this.rain) { this.rain.material.uniforms.uTime.value = time; this.rain.material.uniforms.uCenter.value.copy(cameraPos); }
   }
 }

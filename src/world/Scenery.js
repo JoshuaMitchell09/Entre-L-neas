@@ -9,27 +9,43 @@ export class Scenery {
   constructor(game, center = new THREE.Vector3(), keepOut = 180) {
     this.group = new THREE.Group(); game.scene.add(this.group);
     const rnd = seededRandom(1234);
+    this.game = game;
     this.mountains(rnd);
-    this.game = game; this.valley(rnd, center, keepOut, false);
+    this.valley(rnd, center, keepOut, false);
   }
+  // Cordillera en dos capas (cerros verdes cercanos y montañas azuladas lejanas) con relieve real:
+  // malla con varias filas, crestas y quebradas por ruido, bosque abajo y roca/pasto arriba.
   mountains(rnd) {
-    const seg = 220, R = 1500, pos = [], col = [], idx = [];
-    const ridge = (a) => {
-      let h = 0; for (let k = 1; k <= 6; k++) h += Math.sin(a * k * 1.7 + k * 1.3 + Math.sin(a * k * 0.9) * 0.8) / k;
-      return 120 + h * 70 + Math.max(0, Math.sin(a - 0.6)) * 260; // volcán más alto hacia el norte
+    const noise = (x, y) => { let v = 0, f = 1, a = 1; for (let k = 0; k < 4; k++) { v += a * Math.sin(x * f + Math.sin(y * f * 1.7 + k) * 1.3 + k * 2.1) * Math.cos(y * f * 0.8 + k); f *= 2.03; a *= 0.5; } return v; };
+    const layer = (R, depth, hBase, hAmp, volcano, cLow, cMid, cTop, seed) => {
+      const seg = 360, rows = 9, pos = [], col = [], idx = [], c = new THREE.Color();
+      const C0 = new THREE.Color(cLow), C1 = new THREE.Color(cMid), C2 = new THREE.Color(cTop);
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        let h = 0; for (let k = 1; k <= 6; k++) h += Math.sin(a * k * 1.7 + k * 1.3 + seed + Math.sin(a * k * 0.9) * 0.8) / k;
+        const peak = Math.max(25, hBase + h * hAmp + Math.max(0, Math.sin(a - 0.6)) * volcano + (rnd() - 0.5) * 10);
+        for (let j = 0; j <= rows; j++) {
+          const t = j / rows, r = R - depth * (1 - t) + Math.sin(a * 3.1 + seed) * 120;
+          const ridge = noise(a * 11 + seed, t * 2.2) * (0.4 + t * 0.4);
+          const y = -20 + (peak + 20) * Math.pow(t * (2 - t), 1.6) * (1 + ridge * 0.08) + (t > 0 && t < 1 ? ridge * 10 : 0); // cimas redondeadas, laderas con quebradas
+          pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
+          const hy = Math.max(0, y) / Math.max(60, peak);
+          c.copy(C0).lerp(C1, Math.min(1, hy * 1.6)); if (hy > 0.62) c.lerp(C2, Math.min(1, (hy - 0.62) * 2.4));
+          c.multiplyScalar(0.88 + (noise(a * 60 + 3, t * 8) * 0.5 + 0.5) * 0.22);
+          col.push(c.r, c.g, c.b);
+          if (i < seg && j < rows) { const b0 = i * (rows + 1) + j, b1 = b0 + rows + 1; idx.push(b0, b1, b0 + 1, b1, b1 + 1, b0 + 1); }
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+      m.frustumCulled = false; this.group.add(m);
+      // De noche las montañas casi no se ven (solo la silueta contra el cielo)
+      const mat = m.material, dim = { set v(x) { mat.color.setScalar(x); } };
+      this.game?.env.register(dim, 'v', 1, 0.12);
     };
-    const c0 = new THREE.Color(0x3c5546), c1 = new THREE.Color(0x6f8a78);
-    for (let i = 0; i <= seg; i++) {
-      const a = (i / seg) * Math.PI * 2, h = Math.max(30, ridge(a) + (rnd() - 0.5) * 18);
-      const r = R + Math.sin(a * 3.1) * 180;
-      pos.push(Math.cos(a) * r, -20, Math.sin(a) * r, Math.cos(a) * r * 0.97, h, Math.sin(a) * r * 0.97);
-      col.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b);
-      if (i < seg) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    m.frustumCulled = false; this.group.add(m);
+    layer(1750, 380, 170, 85, 300, 0x3a5a44, 0x55705d, 0x8295a0, 0);      // cordillera lejana
+    layer(1080, 220, 55, 40, 40, 0x2c4a2a, 0x3f6236, 0x6b7c4a, 2.7);      // cerros cercanos (cafetales y potreros)
   }
   valley(rnd, center, keepOut, night) {
     const N = 2600, houses = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.85 }), N);
@@ -56,6 +72,8 @@ export class Scenery {
       if (t < 1800 && rnd() < 0.7 && !busy(tx, tz, 8)) { const s = 3 + rnd() * 5; d.position.set(tx, s * 0.9, tz); d.rotation.set(0, rnd() * 6, 0); d.scale.set(s, s * 0.8, s); d.updateMatrix(); trees.setMatrixAt(t++, d.matrix); }
     }
     trees.count = t; houses.count = n; roofs.count = n;
+    for (const m of [houses, roofs]) { const mat = m.material; this.game.env.register({ set v(x) { mat.color.setScalar(x); } }, 'v', 1, 0.18); }
+    { const mat = trees.material, base = mat.color.clone(); this.game.env.register({ set v(x) { mat.color.copy(base).multiplyScalar(x); } }, 'v', 1, 0.15); }
     for (const m of [houses, roofs, trees]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.receiveShadow = false; m.castShadow = false; m.frustumCulled = false; this.group.add(m); }
     // Luces de la ciudad de noche
     {
