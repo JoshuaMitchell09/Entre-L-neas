@@ -29,7 +29,7 @@ function beamMaterial(color) {
     fragmentShader: `uniform vec3 uColor; uniform float uI, uTime; varying float vT; varying vec3 vW; varying vec3 vN; varying vec3 vV; ${NOISE_GLSL}
       void main(){
         float edge = pow(abs(dot(normalize(vN), vV)), 1.6);          // centro del haz más denso que los bordes
-        float along = pow(1.0 - vT, 1.3) * smoothstep(0.0, 0.06, vT); // fuerte en el foco, se apaga hacia el suelo
+        float along = pow(1.0 - vT, 1.3) * smoothstep(0.0, 0.06, vT) * smoothstep(1.0, 0.65, vT); // fuerte en el foco, se apaga hacia el suelo
         float n = n3(vW * 0.09 + vec3(uTime * 0.05, uTime * 0.02, -uTime * 0.03)) * 0.65 + n3(vW * 0.35 - uTime * 0.04) * 0.35;
         float a = uI * edge * along * (0.55 + n * 0.9);
         float camNear = smoothstep(2.0, 14.0, length(cameraPosition - vW)); // sin «pared» de luz cuando la cámara entra al haz
@@ -191,9 +191,9 @@ export class Atmos {
   }
   update(dt) {
     const g = this.game, env = g.env, on = this.on; this.t += dt;
-    const ff = env.floodFactor || 0, night = env.nightFactor || 0, wet = env.wet, haze = env.weather === 'rain' ? 1.6 : env.weather === 'cloudy' ? 1.25 : 1;
-    this.group.visible = on;
-    if (!on) return;
+    const ff = env.floodFactor || 0, night = env.nightFactor || 0, wet = env.wet, haze = env.weather === 'rain' ? 1.3 : env.weather === 'cloudy' ? 1.25 : 1;
+    this.group.visible = on && this.force !== false;
+    if (!on || this.force === false) return;
     if (this.beamMat) { this.beamMat.uniforms.uI.value = 0.075 * ff * haze * (0.35 + night * 0.65); this.beamMat.uniforms.uTime.value = this.t; }
     if (this.cityBeamMat) { this.cityBeamMat.uniforms.uI.value = 0.34 * night * haze; this.cityBeamMat.uniforms.uTime.value = this.t; }
     if (this.halos) this.halos.material.uniforms.uI.value = 0.9 * night;
@@ -203,8 +203,19 @@ export class Atmos {
     if (this.splash) { this.splash.material.uniforms.uTime.value = this.t; this.splash.material.uniforms.uC.value.copy(g.camera.position); }
     const fl = g.settings.data.lensflare !== false;
     const cam = g.camera;
+    if (this.flareGroup) this.flareGroup.visible = this.noFlares !== true;
     for (const f of this.flares || []) placeFlare(f, cam, fl && ff > 0.5 ? 0.8 * (env.weather === 'rain' ? 0.5 : 1) : 0);
     if (this.sunFlare) { const sd = env.sunDir; const up = env.sun.intensity > 0.6 && sd && sd.y > 0.02 && env.weather === 'clear' && ff < 0.5; if (up) this.sunFlare.userData.flare.src.copy(cam.position).addScaledVector(sd, 1500); placeFlare(this.sunFlare, cam, fl && up ? 1 : 0); }
+    // Lluvia iluminada por los haces (las 8 luces más cercanas a la cámara)
+    const rain = env.rain;
+    if (rain) {
+      const u = rain.material.uniforms, cp = g.camera.position, st = g.stadium, cand = [];
+      for (const p of st?.lightPositions || []) cand.push([p, (this._t1 ||= new THREE.Vector3()).set(p.x * (st.mini ? 0.4 : 0.22), 0, p.z * (st.mini ? 0.4 : 0.22)).clone(), st.mini ? 14 : 22]);
+      for (const p of g.city?.lampHeads || []) if (Math.abs(p.x - cp.x) < 60 && Math.abs(p.z - cp.z) < 60) cand.push([p, new THREE.Vector3(p.x, 0, p.z), 3.4]);
+      cand.sort((a, b) => a[0].distanceToSquared(cp) - b[0].distanceToSquared(cp));
+      for (let i = 0; i < 8; i++) { const c = cand[i]; if (c) { u.uL.value[i].copy(c[0]); u.uT.value[i].copy(c[1]); u.uR.value[i] = c[2]; } else u.uL.value[i].set(0, -999, 0); }
+      u.uAmb.value = 1 - night * 0.7; u.uLit.value = night * 1.2 + ff * 0.4;
+    }
     // Papelitos
     const C = this.confetti;
     if (C) {

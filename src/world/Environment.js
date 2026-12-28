@@ -205,13 +205,18 @@ export class Environment {
     g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false,
-      uniforms: { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color(0xaabbcc) } },
-      vertexShader: `attribute float seed; uniform float uTime; uniform vec3 uCenter; varying float vA;
+      // La lluvia casi no se ve en la oscuridad: se ilumina donde la atraviesan los haces de los focos y faroles
+      uniforms: { uTime: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uColor: { value: new THREE.Color(0xaabbcc) },
+        uL: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -999, 0)) }, uT: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uR: { value: new Array(8).fill(1) }, uAmb: { value: 1 }, uLit: { value: 0 } },
+      vertexShader: `attribute float seed; uniform float uTime; uniform vec3 uCenter; uniform vec3 uL[8]; uniform vec3 uT[8]; uniform float uR[8]; uniform float uAmb, uLit; varying float vA;
         void main(){ vec3 p = position; float fall = mod(p.y - uTime * (16.0 + seed*6.0), 40.0);
           p.y = fall; p.x = mod(p.x - uCenter.x + 40.0, 80.0) - 40.0 + uCenter.x; p.z = mod(p.z - uCenter.z + 40.0, 80.0) - 40.0 + uCenter.z;
-          p.y += uCenter.y - 10.0; vA = 0.14 + seed*0.22;
+          p.y += uCenter.y - 10.0;
+          float lit = 0.0;
+          for (int i = 0; i < 8; i++) { vec3 ab = uT[i] - uL[i]; float t = clamp(dot(p - uL[i], ab) / max(dot(ab, ab), 0.001), 0.0, 1.0); float r = mix(0.15, 1.0, t) * uR[i]; float d = length(p - (uL[i] + ab * t)); lit += smoothstep(r, r * 0.25, d) * (1.0 - t * 0.5); }
+          vA = (0.14 + seed*0.22) * (uAmb + min(lit, 1.5) * uLit);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-      fragmentShader: `uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor, vA); }`,
+      fragmentShader: `uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor * (1.0 + vA), min(vA, 0.9)); }`,
     });
     const rain = new THREE.LineSegments(g, m); rain.frustumCulled = false; this.group.add(rain);
     return rain;

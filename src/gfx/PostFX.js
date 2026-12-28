@@ -23,6 +23,52 @@ const GodRaysShader = {
       gl_FragColor = vec4(base.rgb + add, base.a);
     }`,
 };
+// Destello horizontal (anamórfico): las luces muy fuertes dejan una raya azulada a lo ancho, como en el cine.
+const StreakShader = {
+  uniforms: { tDiffuse: { value: null }, uI: { value: 0 }, uThr: { value: 3.0 }, uPx: { value: 1 / 1280 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uI, uThr, uPx; varying vec2 vUv;
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (uI <= 0.001) { gl_FragColor = base; return; }
+      vec3 acc = vec3(0.0); float wsum = 0.0;
+      for (int i = -20; i <= 20; i++) {
+        float fi = float(i), w = exp(-abs(fi) * 0.11);
+        vec3 c = min(texture2D(tDiffuse, vUv + vec2(fi * uPx * 9.0, 0.0)).rgb, vec3(30.0));
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        acc += c * smoothstep(uThr, uThr * 2.5, l) * w; wsum += w;
+      }
+      vec3 add = acc / wsum * uI * vec3(0.55, 0.75, 1.25);
+      gl_FragColor = vec4(base.rgb + add, base.a);
+    }`,
+};
+// Gotas de lluvia en la lente: gotas procedurales que refractan lo que hay detrás y a veces escurren.
+const LensRainShader = {
+  uniforms: { tDiffuse: { value: null }, uI: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1.78 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uI, uTime, uAspect; varying vec2 vUv;
+    float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    vec3 drops(vec2 uv, float scale, float t){
+      vec2 g = uv * vec2(uAspect, 1.0) * scale; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+      float n = h21(id), life = fract(t * (0.05 + n * 0.08) + n);
+      vec2 c = (vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5) * 0.6; c.y += (n > 0.75 ? -life * 0.6 + 0.3 : 0.0); // algunas escurren
+      float r = (0.1 + n * 0.14) * smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.75, 1.0, life));
+      vec2 d = f - c; float m = smoothstep(r, r * 0.55, length(d)) * step(0.62, n);
+      return vec3(d / max(r, 0.001), m);
+    }
+    void main(){
+      if (uI <= 0.001) { gl_FragColor = texture2D(tDiffuse, vUv); return; }
+      vec3 a = drops(vUv, 7.0, uTime), b = drops(vUv + 0.37, 13.0, uTime * 1.3);
+      // La gota es una lente pequeña: muestra lo de atrás invertido y desenfocado, con un brillo en el borde
+      vec2 off = (a.xy * a.z * 0.03 + b.xy * b.z * 0.018) * uI;
+      vec3 col = texture2D(tDiffuse, vUv + off).rgb;
+      float m = max(a.z, b.z) * uI;
+      if (m > 0.01) { vec3 bl = (texture2D(tDiffuse, vUv + off * 1.6 + vec2(0.003, 0.0)).rgb + texture2D(tDiffuse, vUv + off * 1.6 - vec2(0.0, 0.003)).rgb) * 0.5; col = mix(col, bl, 0.6 * m); }
+      float rim = max(smoothstep(0.75, 1.0, length(a.xy)) * a.z, smoothstep(0.75, 1.0, length(b.xy)) * b.z);
+      col += rim * 0.06 * uI;
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+};
 // Corrección de color (después del tonemapping): balance de blancos, exposición fina, contraste, saturación con
 // protección de tonos de piel, tono dividido (sombras/luces), curva S, viñeta, aberración cromática y grano.
 const GradeShader = {
@@ -94,7 +140,9 @@ export class PostFX {
     }
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.35, 0.55, 0.88); c.addPass(this.bloom);
     this.rays = new ShaderPass(GodRaysShader); c.addPass(this.rays);
+    this.streak = new ShaderPass(StreakShader); c.addPass(this.streak);
     c.addPass(new OutputPass());
+    this.lensRain = new ShaderPass(LensRainShader); c.addPass(this.lensRain);
     this.grade = new ShaderPass(GradeShader); c.addPass(this.grade);
     this.configure();
   }
@@ -142,6 +190,19 @@ export class PostFX {
       if (f.dot(sd) > 0.05 && p.z < 1) { ru.uSun.value.set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5); const edge = Math.max(Math.abs(p.x), Math.abs(p.y)); want = (env.weather === 'clear' ? 0.55 : env.weather === 'cloudy' ? 0.3 : 0.12) * (1 - Math.min(1, Math.max(0, edge - 1) / 0.6)) * (env.time === 'sunset' ? 0.9 : 1); }
     }
     ru.uI.value += (want - ru.uI.value) * 0.15; this.rays.enabled = ru.uI.value > 0.003;
+    // Capas (para la comparación tipo FARO): permite apagar cada efecto
+    const L = this.layers || {};
+    if (L.rays === false) this.rays.enabled = false;
+    if (this.bloom) this.bloom.enabled = L.bloom !== false;
+    // Destello horizontal: de noche con focos encendidos
+    const su = this.streak.uniforms, fx = this.game.settings.data.lensflare !== false;
+    su.uI.value = L.streak === false || !fx ? 0 : 0.5 * (env.floodFactor || 0) * (env.nightFactor > 0.3 ? 1 : 0.4); su.uPx.value = 1 / Math.max(1, this.composer.renderTarget1.width); this.streak.enabled = su.uI.value > 0.01;
+    // Gotas en la lente: con lluvia, a la intemperie (no bajo techo) y sin estar en un interior
+    const lr = this.lensRain.uniforms, p = this.game.player, open = env.weather === 'rain' && this.game.state === 'play' && !(p && this.game.stadium && !this.game.stadium.cfg.open && p.pos.z > 43.5 && p.pos.z < this.game.stadium.gateZ);
+    if (L.drops === false) lr.uI.value = 0; else lr.uI.value += ((open ? 1 : 0) - lr.uI.value) * 0.05; lr.uTime.value = performance.now() * 0.001; lr.uAspect.value = camera.aspect || 1.78; this.lensRain.enabled = lr.uI.value > 0.01;
+    this.grade.uniforms.uOn.value = L.grade === false ? 0 : (GRADES[this.game.settings.data.colorGrade] || GRADES.cine).off ? 0 : 1;
+    if (L.grade === false) { this.grade.uniforms.uVig.value = 0; this.grade.uniforms.uGrain.value = 0; } else if (this._gradeOff) { this.grade.uniforms.uGrain.value = 0.025; this.configure(); }
+    this._gradeOff = L.grade === false;
     this.composer.render();
   }
 }

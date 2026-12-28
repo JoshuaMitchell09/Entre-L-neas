@@ -216,6 +216,32 @@ export class Game {
     await showChapter(this.ui, c.tier === 3 ? 4 : c.tier === 2 ? 3 : 1);
     await this.startEvent(this.firstEventOfTier());
   }
+  // ---------- Comparar capas (como la guía «Del juguete al realismo») ----------
+  // Renderiza el mismo instante con los efectos activados capa por capa y los muestra en franjas verticales.
+  compareLayers() {
+    const post = this.post, at = this.atmos, cam = this.camera, cv = this.renderer.domElement;
+    if (!post.composer) { this.ui.toast('La comparación necesita calidad Media o superior.', 'warn'); return null; }
+    const LAYERS = [
+      ['0 · Base', { bloom: false, rays: false, streak: false, drops: false, grade: false }, false, true],
+      ['1 · Luces con brillo', { rays: false, streak: false, drops: false, grade: false }, false, true],
+      ['2 · Luz volumétrica', { streak: false, drops: false, grade: false }, true, true],
+      ['3 · Destellos y lente', { grade: false }, true, false],
+      ['4 · Color de cine', {}, true, false],
+    ];
+    const W = cv.width, H = cv.height, out = document.createElement('canvas'); out.width = W; out.height = H; const x = out.getContext('2d');
+    const n = LAYERS.length, sw = W / n;
+    LAYERS.forEach(([label, layers, atmosOn, noFlare], i) => {
+      post.layers = layers; at.force = atmosOn ? null : false; at.noFlares = noFlare;
+      at.update(0); for (let k = 0; k < 2; k++) post.draw(cam);
+      x.drawImage(cv, i * sw, 0, sw, H, i * sw, 0, sw, H);
+    });
+    post.layers = null; at.force = null; at.noFlares = false; post.configure();
+    // Separadores de luz y etiquetas
+    for (let i = 1; i < n; i++) { const gx = Math.round(i * sw); const gr = x.createLinearGradient(gx - 8, 0, gx + 8, 0); gr.addColorStop(0, 'rgba(255,240,200,0)'); gr.addColorStop(0.5, 'rgba(255,245,220,0.95)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = gr; x.fillRect(gx - 8, 0, 16, H); }
+    x.font = `bold ${Math.round(H * 0.024)}px Arial`; x.textAlign = 'center';
+    LAYERS.forEach(([label], i) => { const cx = (i + 0.5) * sw, y = H - H * 0.05; x.fillStyle = 'rgba(0,0,0,.55)'; const w = x.measureText(label).width + 24; x.fillRect(cx - w / 2, y - H * 0.03, w, H * 0.045); x.fillStyle = '#fff'; x.fillText(label, cx, y); });
+    return out.toDataURL('image/jpeg', 0.92);
+  }
   // ---------- Grupo de luces puntuales ----------
   // Cada luz puntual encarece todos los materiales (se calcula en cada píxel). Las luces de interiores y postes
   // pasan a ser «fuentes» y solo 3 luces reales se ubican en las fuentes más cercanas al jugador.
