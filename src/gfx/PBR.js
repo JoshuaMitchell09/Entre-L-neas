@@ -9,6 +9,7 @@ import * as THREE from 'three';
 const KIND = {
   //            relieve  rugosidad base  variación  suelo  metal
   concrete: { h: 3.2, r: 0.9, rv: 0.5, ground: true },
+  gravel: { h: 6.5, r: 0.93, rv: 0.35, ground: true },
   asphalt: { h: 4.0, r: 0.86, rv: 0.6, ground: true },
   sidewalk: { h: 3.4, r: 0.88, rv: 0.45, ground: true },
   tile: { h: 2.2, r: 0.42, rv: 0.6, ground: true },

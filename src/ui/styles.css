@@ -527,3 +527,7 @@ select, input[type=text] { background: #0e1830; color: var(--text); border: 1px 
 .arc-card .q { font-size: 15px; line-height: 1.4; margin-top: 3px; font-style: italic; }
 .story-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } @media (max-width: 760px) { .story-cols { grid-template-columns: 1fr; } }
 .tl-item { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; } .tl-ic { font-size: 18px; width: 24px; text-align: center; flex: none; }
+
+.start-opts { display: grid; gap: 6px; margin-top: 6px; }
+.start-opt { display: grid; text-align: left; gap: 2px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: inherit; cursor: pointer; font: inherit; font-size: 13px; }
+.start-opt b { font-size: 14px; } .start-opt.on { border-color: var(--accent); background: rgba(242,197,0,.12); }

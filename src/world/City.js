@@ -25,7 +25,7 @@ export class City {
     this.rnd = seededRandom(42);
     this.cars = []; this.spots = {}; this.lamps = []; this.vendorSpots = []; this.shops = [];
     this.night = game.env.time === 'night';
-    this.buildGround(); this.buildStreet(); this.buildBuildings(); buildAvenue(this); this.buildPlaza(); this.buildParking(); this.buildProps(); this.buildCars(); this.bounds();
+    this.buildGround(); this.buildStreet(); this.buildBuildings(); buildAvenue(this); if (game.stadium?.cfg?.open) this.buildOpenLot(); else { this.buildPlaza(); this.buildParking(); } this.buildProps(); this.buildCars(); this.bounds();
     // Luz compartida de interiores (se crea desde el inicio para no recompilar materiales al entrar)
     if (this.shops.length) { this.shopLight = new THREE.PointLight(0xfff0d8, 0, 13, 1.4); this.group.add(this.shopLight); }
     for (const c of this.cars) c.obj.userData.noMerge = true;
@@ -168,6 +168,69 @@ export class City {
       this.vendorSpots.push({ pos: new THREE.Vector3(x, 0, z - 1.0), name, rot: 0 });
     });
     this.spots.plazaCenter = new THREE.Vector3(0, 0, (gz + P) / 2);
+  }
+  // Complejo de canchas de barrio: tapia con portón de hierro sobre la acera, lote de piedra suelta donde se parquea
+  // y, al frente, las canchas. Nada de fachada ni boleterías.
+  buildOpenLot() {
+    const gz = this.gz, P = this.P, cfg = this.game.stadium.cfg, zf = P - 0.6, X = 62;
+    const gravel = new THREE.MeshStandardMaterial({ map: TX.gravelTexture([24, 7]), roughness: 0.95 });
+    this.plane(2 * X, zf - gz + 0.6, gravel, 0, 0.006, (gz + zf) / 2);
+    // Huellas de llantas (tierra más oscura y apelmazada) desde el portón
+    const ruts = new THREE.MeshStandardMaterial({ color: 0x6a5d4c, roughness: 1, transparent: true, opacity: 0.45, depthWrite: false });
+    for (const dx of [-1.1, 1.1]) this.plane(0.6, zf - gz - 6, ruts, dx, 0.009, (gz + 6 + zf) / 2);
+    // Tapia de block con malla arriba, y portón de dos hojas abierto hacia adentro
+    const blockM = new THREE.MeshStandardMaterial({ map: TX.paintedWallTexture(cfg.facade || '#e8e4da', 63, { band: cfg.facadeBand || '#0f5132' }), roughness: 0.9 }); blockM.map.repeat.set(6, 1);
+    const ironM = stdMat('#2b3036', 0.5, 0.75), meshM = (() => { // malla ciclón (rombos) con transparencia real
+      const c = TX.makeCanvas(64, 64), x = c.getContext('2d'); x.strokeStyle = 'rgba(200,205,210,0.95)'; x.lineWidth = 2.4;
+      for (let i = -64; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 64, 64); x.stroke(); x.beginPath(); x.moveTo(i + 64, 0); x.lineTo(i, 64); x.stroke(); }
+      const t = TX.toTex(c, { repeat: [1, 1] }); t.repeat.set(100, 1);
+      return new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 }); })();
+    const gw = 4.2, Hw = 2.2;
+    for (const [a, b] of [[-X, -gw - 1.6], [-gw + 0.2, -gw], [gw, X]]) {
+      if (b - a < 0.1) continue;
+      this.box(b - a, Hw, 0.25, blockM, (a + b) / 2, Hw / 2, zf); this.col.add(a, 0, zf - 0.15, b, 3.6, zf + 0.15);
+      const m = this.box(b - a, 1.2, 0.03, meshM, (a + b) / 2, Hw + 0.6, zf, { cast: false }); m.renderOrder = 2;
+    }
+    for (let x = -X; x <= X; x += 3) if (Math.abs(x) > gw + 1.8) this.box(0.08, 1.4, 0.08, ironM, x, Hw + 0.7, zf, { cast: false });
+    // Puerta peatonal (abierta) junto al portón
+    const pd = new THREE.Group(); pd.position.set(-gw - 1.6, 0, zf); pd.rotation.y = -1.2; this.group.add(pd);
+    for (let k = 0; k <= 6; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.1, 0.04), ironM); b.position.set(k * 0.24, 1.05, 0); pd.add(b); }
+    for (const y of [0.1, 1.05, 2.1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.05), ironM); b.position.set(0.72, y, 0); pd.add(b); }
+    // Portón vehicular: dos hojas de barrotes con lámina abajo, abiertas hacia el lote
+    for (const sx of [-1, 1]) {
+      this.box(0.3, 2.9, 0.3, ironM, sx * gw, 1.45, zf); this.col.addCentered(sx * gw, zf, 0.35, 0.35, 2.9);
+      const leaf = new THREE.Group(); leaf.position.set(sx * gw, 0, zf); leaf.rotation.y = sx * 1.35; this.group.add(leaf);
+      const L = gw - 0.15;
+      for (let k = 0; k <= 16; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.045, 2.5, 0.045), ironM); b.position.set(-sx * (0.1 + k * L / 16), 1.35, 0); leaf.add(b); }
+      for (const y of [0.15, 1.3, 2.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(L, 0.08, 0.06), ironM); b.position.set(-sx * L / 2, y, 0); leaf.add(b); }
+      const sheet = new THREE.Mesh(new THREE.BoxGeometry(L, 0.9, 0.02), stdMat(cfg.facadeBand || '#0f5132', 0.6, 0.4)); sheet.position.set(-sx * L / 2, 0.6, 0.02); leaf.add(sheet);
+      leaf.userData.noMerge = true;
+    }
+    // Rótulo sencillo sobre el portón (lámina pintada en dos tubos)
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshStandardMaterial({ map: TX.signTexture(`${cfg.name.toUpperCase()}\nCANCHAS DE FUT 5 Y FUT 7 · SODA`, cfg.facadeBand || '#0f5132', '#ffffff', 1024, 170, 'bold 52px Arial'), roughness: 0.7, side: THREE.DoubleSide }));
+    sign.position.set(0, 4.3, zf + 0.05); this.group.add(sign);
+    for (const sx of [-1, 1]) this.box(0.12, 5.1, 0.12, ironM, sx * 4.4, 2.55, zf + 0.1, { cast: false });
+    // Muros laterales del lote (colindan con las casas vecinas)
+    for (const sx of [-1, 1]) { this.box(0.25, Hw, zf - gz + 2, blockM, sx * X, Hw / 2, (gz + zf) / 2 - 1); this.col.addCentered(sx * X, (gz + zf) / 2 - 1, 0.3, zf - gz + 2, 3.6); }
+    // Rampa del portón sobre la acera
+    this.plane(2 * gw, 4.4, new THREE.MeshStandardMaterial({ map: TX.concreteTexture('#9a968c', 7, [2, 1]), roughness: 0.9 }), 0, 0.16, P + 2);
+    // Carros parqueados en la piedra, en batería contra los muros (con llantas viejas como topes)
+    const tireM = stdMat('#151515', 0.9), stalls = [];
+    for (const [x0, x1] of [[-58, -8], [8, 58]]) for (let x = x0; x <= x1; x += 3.1) stalls.push({ x, z: zf - 3.2, dir: -1 });
+    for (const x of [-58, -54.9, -51.8, 51.8, 54.9, 58]) stalls.push({ x, z: gz + 9, dir: 1 });
+    for (const [x0, x1] of [[-34, -9], [9, 34]]) for (let x = x0; x <= x1; x += 3.1) stalls.push({ x, z: gz + 12, dir: 1 }); // de frente a las canchas
+    stalls.forEach((st, i) => {
+      for (const dx of [-0.6, 0.6]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.12, 6, 12), tireM); t.rotation.x = Math.PI / 2; t.position.set(st.x + dx, 0.12, st.z - st.dir * 2.4); this.group.add(t); }
+      if (i % 4 === 2 || i % 7 === 0) return;
+      const c = this.makeCar(CAR_COLORS[(i * 5) % CAR_COLORS.length]); c.position.set(st.x, 0, st.z); c.rotation.y = st.dir > 0 ? -Math.PI / 2 : Math.PI / 2; this.col.addCentered(st.x, st.z, 1.9, 4.3, 1.5); st.taken = true;
+    });
+    this.parkStalls = stalls;
+    // Para el viaje en carro: se entra al lote por el portón y se parquea donde haya campo
+    this.parking = { x0: -X + 0.5, x1: X - 0.5, z0: gz + 2, z1: zf, entrance: { x0: -gw + 0.4, x1: gw - 0.4 }, pivot: null, angle: 1, target: 1, col: null, guardPos: null, greeted: true };
+    // Un par de árboles y basureros
+    for (const [x, z] of [[-30, gz + 6], [30, gz + 6], [-60, zf - 9], [60, zf - 9]]) this.tree(x, z, 1.1);
+    this.spots.mariana = new THREE.Vector3(-14, 0, gz + 14); this.spots.accreditationTable = new THREE.Vector3(-14, 1, gz + 15.5);
+    this.spots.plazaCenter = new THREE.Vector3(0, 0, (gz + zf) / 2); this.spots.parking = new THREE.Vector3(0, 0, gz + 16);
   }
   // Parqueo de prensa con aguja (barrera) y caseta del guarda. Adentro se recoge la acreditación.
   buildParking() {
@@ -334,7 +397,7 @@ export class City {
   update(dt, playerPos, audio) {
     // Aguja del parqueo: sube cuando se acerca tu carro (o un taxi/Uber) a la entrada
     const pk = this.parking;
-    if (pk) {
+    if (pk && pk.pivot) {
       const tr = this.game.travel, cars = [tr?.mode === 'drive' ? tr.car : null, tr?.ride].filter(Boolean);
       const near = cars.some((c) => c.pos.x > pk.entrance.x0 - 4 && c.pos.x < pk.entrance.x1 + 4 && c.pos.z > pk.z1 - 9 && c.pos.z < this.P + 12);
       if (near && pk.target === 0 && !pk.greeted && tr?.mode === 'drive') { pk.greeted = true; this.game.ui.toast('💂 Guarda: «Buenas, prensa. Pase adelante; las acreditaciones están en el toldo azul, al fondo.»', 'info', 4500); }

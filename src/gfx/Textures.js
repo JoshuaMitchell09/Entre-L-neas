@@ -152,6 +152,28 @@ export function asphaltTexture(repeat = [1, 1]) {
   });
   return pbrTag(toTex(base, { repeat }), 'asphalt');
 }
+// Piedra suelta (lastre): piedritas de varios tonos con luz arriba y sombra abajo, y algo de tierra entre medio.
+export function gravelTexture(repeat = [1, 1]) {
+  const base = cached('gravel', () => {
+    const c = makeCanvas(512, 512), ctx = c.getContext('2d');
+    noiseFill(ctx, 512, 512, '#7d7467', 30, 41, 1.5);
+    const rnd = seededRandom(17);
+    const tones = ['#9a948a', '#837c71', '#a8a297', '#6e675d', '#8f8578', '#b3aca0', '#5f584f', '#9b8b74'];
+    for (let i = 0; i < 5200; i++) {
+      const x = rnd() * 512, y = rnd() * 512, r = 1.6 + rnd() * rnd() * 7, a = rnd() * Math.PI;
+      const wx = x > 500 ? -512 : x < 12 ? 512 : 0, wy = y > 500 ? -512 : y < 12 ? 512 : 0, tone = tones[Math.floor(rnd() * tones.length)];
+      const offs = [[0, 0]]; if (wx) offs.push([wx, 0]); if (wy) offs.push([0, wy]);
+      for (const [ox, oy] of offs) {
+        const px = x + ox, py = y + oy;
+        ctx.fillStyle = 'rgba(30,26,22,0.45)'; ctx.beginPath(); ctx.ellipse(px + r * 0.25, py + r * 0.3, r, r * 0.75, a, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = tone; ctx.beginPath(); ctx.ellipse(px, py, r, r * 0.72, a, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.ellipse(px - r * 0.25, py - r * 0.25, r * 0.45, r * 0.3, a, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    return c;
+  });
+  return pbrTag(toTex(base, { repeat }), 'gravel');
+}
 export function sidewalkTexture(repeat = [1, 1]) {
   const base = cached('sidewalk', () => {
     const c = makeCanvas(512, 512), ctx = c.getContext('2d');
