@@ -7,6 +7,7 @@ import { TITLES, CONTRACTS } from '../career/Career.js';
 import { STADIUMS } from '../world/StadiumConfigs.js';
 import { TIME_PRESETS, WEATHER_PRESETS } from '../world/Environment.js';
 import { QUALITY_PRESETS } from '../core/Settings.js';
+import { GRADES } from '../gfx/PostFX.js';
 import { ACTION_LABELS, DEFAULT_BINDINGS } from '../core/Input.js';
 import { formatMoney, formatClock } from '../core/MathUtil.js';
 import { LABELS } from '../photography/PhotoEvaluator.js';
@@ -333,6 +334,9 @@ export class Screens {
         row('Resolución dinámica (mantiene los FPS estables)', chk('dynRes', () => { g.dynScale = 1; g.resize(); })),
         row('Vista', sel('view', [['tercera', 'Tercera persona'], ['primera', 'Primera persona']], () => { g.follow.fpPitch = 0; g.follow.snap(g.player); })),
         row('Campo de visión (exploración)', rng('fov', 50, 85, 1)), row('Distancia de cámara', rng('cameraDistance', 1.8, 6, 0.1, () => { g.follow.dist = s.cameraDistance; })),
+        row('Corrección de color', sel('colorGrade', Object.entries(GRADES).map(([k, v]) => [k, v.label]), () => g.post?.configure())),
+        row('Luz volumétrica y partículas', chk('volumetric')),
+        row('Destellos de lente', chk('lensflare')),
         row('Mostrar FPS', chk('showFps')),
         h('div', { class: 'muted', style: { fontSize: '12px', margin: '6px 0 14px' } }, 'Los cambios de calidad de sombras y público se aplican por completo al cargar el siguiente escenario.'),
         h('div', { class: 'h3' }, 'Control'), row('Sensibilidad', rng('sensitivity', 0.2, 3, 0.05)), row('Invertir eje Y', chk('invertY')),

@@ -209,7 +209,7 @@ export class Environment {
       vertexShader: `attribute float seed; uniform float uTime; uniform vec3 uCenter; varying float vA;
         void main(){ vec3 p = position; float fall = mod(p.y - uTime * (16.0 + seed*6.0), 40.0);
           p.y = fall; p.x = mod(p.x - uCenter.x + 40.0, 80.0) - 40.0 + uCenter.x; p.z = mod(p.z - uCenter.z + 40.0, 80.0) - 40.0 + uCenter.z;
-          p.y += uCenter.y - 10.0; vA = 0.25 + seed*0.35;
+          p.y += uCenter.y - 10.0; vA = 0.14 + seed*0.22;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor, vA); }`,
     });

@@ -28,6 +28,8 @@ import { Gallery } from '../ui/Gallery.js';
 import { h } from '../ui/dom.js';
 import { Rules } from './Rules.js';
 import { PostFX } from '../gfx/PostFX.js';
+import { Atmos } from '../gfx/Atmos.js';
+import { applyPBR } from '../gfx/PBR.js';
 import { Scenery } from '../world/Scenery.js';
 import { ViewModel } from '../player/ViewModel.js';
 import { Story } from './Story.js';
@@ -62,7 +64,7 @@ export class Game {
     this.missions = new MissionSystem(this); this.saves = new SaveSystem(this); this.story = new Story(this); this.rules = new Rules(this);
     this.interaction = new InteractionSystem(this); this.photoMode = new PhotoMode(this);
     this.player = new PlayerController(this); this.follow = new FollowCamera(this, this.camera);
-    this.post = new PostFX(this); this.scene.add(this.camera); this.viewModel = new ViewModel(this); this.liveView = new LiveView(this);
+    this.post = new PostFX(this); this.atmos = new Atmos(this); this.scene.add(this.camera); this.viewModel = new ViewModel(this); this.liveView = new LiveView(this);
     this.phone = new Phone(this); this.crowdLife = new CrowdLife(this); this.drone = new DroneCam(this); this.travel = new Travel(this); this.recorder = new Recorder(this); this.phoneCam = new PhoneCam(this);
     this.state = 'boot'; this.clock = 15 * 60; this.time = 0; this.fps = 60; this.inEvent = false; this.cinematic = false;
     this.playerName = 'Fotógrafo'; this.profileId = null; this.menuT = 0;
@@ -122,6 +124,7 @@ export class Game {
   // ---------------- Niveles ----------------
   disposeLevel() {
     // Estado temporal de escenas: si se salió a mitad de una (preparación, seguridad, dron…), no debe quedar pegado
+    this.atmos?.clear();
     this.cinematic = false; this.camOverride = null; if (this.story) this.story.timers = [];
     if (this.ui.customNavRoot) { this.ui.customNavRoot.remove(); this.ui.customNavRoot = null; }
     if (this.drone?.active) this.drone.exit(); if (this.phoneCam?.active) this.phoneCam.exit();
@@ -163,6 +166,9 @@ export class Game {
     this.match = new Match(this, this.stadium, home, away, { halfSeconds: +this.settings.data.halfSeconds || 240, youth: !!(ev.youth || home.youth), pitch: this.stadium.cfg.pitch });
     this.collision.rebuild();
     this.collectPointLights();
+    // Texturas PBR (relieve + rugosidad, charcos con lluvia) y atmósfera (haces de luz, halos, reflejos, partículas)
+    for (const r of [this.stadium.group, this.city.group]) applyPBR(r, { wet: this.env.wet });
+    this.atmos.build();
     this.scene.add(this.player.root);
     this.player.avatar.setLensLength(this.inventory.lens.max);
   }
@@ -542,6 +548,7 @@ export class Game {
     const sm = this.renderer.shadowMap; sm.autoUpdate = false;
     sm.needsUpdate = (this.frameN = (this.frameN || 0) + 1) % ((this.dynScale ?? 1) < 0.9 && this.settings.data.dynRes ? 2 : 1) === 0;
     if (this.state === 'boot' || this.state === 'loading') { this.renderer.render(this.scene, this.camera); return; }
+    this.atmos?.update(this.ui.screen ? 0 : (this.lastDt || 1 / 60));
     if (this.photoMode.active && !this.ui.screen) this.photoMode.pipeline.renderLive(this.scene, this.camera, this.photoMode.opticsState());
     else { this.liveView?.update(this.lastDt || 1 / 60); this.post.draw(this.camera); }
     if (this.state !== 'play') this.ui.update(0);

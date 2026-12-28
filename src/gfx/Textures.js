@@ -35,6 +35,8 @@ function noiseFill(ctx, w, h, base, amp, seed = 1, scale = 1) {
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 }
+// Marca la textura para que el sistema PBR genere sus mapas de relieve y rugosidad
+function pbrTag(t, kind) { t.userData.pbr = kind; return t; }
 function cached(key, fn) { if (!cache.has(key)) cache.set(key, fn()); return cache.get(key); }
 
 // Césped del estadio con franjas de corte y líneas reglamentarias pintadas.
@@ -133,7 +135,7 @@ export function concreteTexture(tone = '#9a968c', seed = 3, repeat = [1, 1]) {
     ctx.beginPath(); ctx.moveTo(0, 256); ctx.lineTo(512, 256); ctx.moveTo(256, 0); ctx.lineTo(256, 512); ctx.stroke();
     return c;
   });
-  return toTex(base, { repeat });
+  return pbrTag(toTex(base, { repeat }), 'concrete');
 }
 export function asphaltTexture(repeat = [1, 1]) {
   const base = cached('asphalt', () => {
@@ -148,7 +150,7 @@ export function asphaltTexture(repeat = [1, 1]) {
     }
     return c;
   });
-  return toTex(base, { repeat });
+  return pbrTag(toTex(base, { repeat }), 'asphalt');
 }
 export function sidewalkTexture(repeat = [1, 1]) {
   const base = cached('sidewalk', () => {
@@ -158,7 +160,7 @@ export function sidewalkTexture(repeat = [1, 1]) {
     for (let i = 0; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * 128, 0); ctx.lineTo(i * 128, 512); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i * 128); ctx.lineTo(512, i * 128); ctx.stroke(); }
     return c;
   });
-  return toTex(base, { repeat });
+  return pbrTag(toTex(base, { repeat }), 'sidewalk');
 }
 // Pared pintada con suciedad en la base (estilo tico: colores vivos, zócalo).
 export function paintedWallTexture(color, seed = 1, opts = {}) {
@@ -178,7 +180,7 @@ export function paintedWallTexture(color, seed = 1, opts = {}) {
     }
     return c;
   });
-  return toTex(base);
+  return pbrTag(toTex(base), 'plaster');
 }
 export function brickTexture(repeat = [1, 1]) {
   const base = cached('brick', () => {
@@ -196,7 +198,7 @@ export function brickTexture(repeat = [1, 1]) {
     ctx.putImageData(img, 0, 0);
     return c;
   });
-  return toTex(base, { repeat });
+  return pbrTag(toTex(base, { repeat }), 'brick');
 }
 export function tileTexture(c1 = '#d8d4cc', c2 = '#c9c4ba', repeat = [1, 1]) {
   const base = cached('tile' + c1 + c2, () => {
@@ -206,7 +208,7 @@ export function tileTexture(c1 = '#d8d4cc', c2 = '#c9c4ba', repeat = [1, 1]) {
     for (let i = 0; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64, 256); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke(); }
     return c;
   });
-  return toTex(base, { repeat });
+  return pbrTag(toTex(base, { repeat }), 'tile');
 }
 export function zincRoofTexture(repeat = [1, 1]) {
   const base = cached('zinc', () => {
@@ -220,7 +222,7 @@ export function zincRoofTexture(repeat = [1, 1]) {
     for (let i = 0; i < 30; i++) { ctx.fillStyle = `rgba(140,70,30,${0.08 + rnd() * 0.15})`; ctx.fillRect(rnd() * 256, rnd() * 256, 10 + rnd() * 40, 6 + rnd() * 30); }
     return c;
   });
-  return toTex(base, { repeat });
+  return pbrTag(toTex(base, { repeat }), 'metal');
 }
 // Valla publicitaria de marca ficticia.
 export function adTexture(text, bg, fg, sub = '', accent) {
@@ -287,7 +289,7 @@ export function woodTexture() {
     ctx.fillStyle = '#8a5a34'; ctx.fillRect(0, 0, 256, 256);
     const rnd = seededRandom(13);
     for (let y = 0; y < 256; y += 2) { ctx.fillStyle = `rgba(60,30,10,${rnd() * 0.25})`; ctx.fillRect(0, y, 256, 1 + rnd() * 2); }
-    return toTex(c);
+    return pbrTag(toTex(c), 'wood');
   });
 }
 export function fabricTexture(color, stripe) {

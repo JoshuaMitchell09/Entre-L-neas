@@ -80,7 +80,7 @@ export class Stadium {
     const { L, W, apron } = this.P;
     const wet = this.game.env.wet;
     const gn = TX.noiseNormalMap('grass', 256, 24, 4, 5, true).clone(); gn.needsUpdate = true; gn.repeat.set((L + 2 * apron) / 1.6, (W + 2 * apron) / 1.6);
-    this.pitchMat = new THREE.MeshStandardMaterial({ map: TX.pitchTexture(L, W, apron, wet, !!this.cfg.turf, !!this.cfg.track), normalMap: gn, normalScale: new THREE.Vector2(0.55, 0.55), roughness: wet ? 0.42 : 0.93, metalness: 0 });
+    this.pitchMat = new THREE.MeshStandardMaterial({ map: TX.pitchTexture(L, W, apron, wet, !!this.cfg.turf, !!this.cfg.track), normalMap: gn, normalScale: new THREE.Vector2(0.55, 0.55), roughness: wet ? 0.62 : 0.93, metalness: 0 });
     enhanceGrass(this.pitchMat, { stripeW: (L + 2 * apron) / (this.cfg.turf ? 24 : 14), turf: !!this.cfg.turf });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(L + 2 * apron, W + 2 * apron), this.pitchMat);
     p.rotation.x = -Math.PI / 2; p.receiveShadow = true; this.group.add(p); this.pitch = p;

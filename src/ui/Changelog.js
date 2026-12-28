@@ -1,13 +1,19 @@
 import { h } from './dom.js';
 
 // Notas de la versión: se muestran al abrir el juego cuando hay una versión nueva (y desde «Novedades» en el menú).
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 export const AUTHOR = 'MitchellsVisuals';
 export const COPYRIGHT = `© ${new Date().getFullYear()} ${AUTHOR}. Todos los derechos reservados.`;
 
 export const CHANGELOG = {
   date: 'Diciembre 2026',
   news: [
+    ['🔦', 'Luz volumétrica', 'Los focos del estadio y los faroles de la calle proyectan haces de luz con neblina y polvo que se mueve. Con lluvia o nublado los haces se ven más densos. De día, rayos de sol cuando mirás hacia el sol.'],
+    ['✨', 'Brillo y destellos', 'Halos en los faroles y destellos de lente (sol y torres de focos), como en una cámara de verdad.'],
+    ['💧', 'Reflejos', 'Con lluvia el asfalto, las aceras y el concreto se mojan: charcos que reflejan el cielo y reflejos alargados de cada farol en el piso.'],
+    ['🧱', 'Texturas PBR', 'Concreto, asfalto, aceras, paredes, ladrillo, cerámica, zinc y madera ahora tienen relieve y rugosidad: el brillo coincide con las grietas, juntas y poros.'],
+    ['🎨', 'Corrección de color', 'Elegí el estilo en Ajustes → Gráficos: Natural, Cine, Transmisión de TV, Vívido o Película retro. Se ajusta solo según la hora y el clima.'],
+    ['🎊', 'Efectos procedurales', 'Papelitos que caen de la gradería en los goles de partidos grandes, polillas alrededor de los faroles, salpicaduras de lluvia en el piso y polvo en los haces de luz.'],
     ['🌿', 'Gráficos más realistas', 'Césped con franjas de corte que cambian según el ángulo (como en la tele), manchas y desgaste en las áreas, cielo azul más profundo, cordillera con relieve, cielo nocturno con estrellas, destellos de focos más limpios y público con ropa más variada.'],
     ['📰', 'Portadas con tu foto', 'Tu mejor foto abre la publicación de tu etapa (Lente, Semillero, El Barrio Deportivo, Ascenso Total, El Marcador) con un titular propio.'],
     ['🎯', 'Rival: Esteban Mora', 'Otro fotógrafo que sube al mismo tiempo que vos. Cada cobertura es un duelo, y te escribe al celular cuando gana… o cuando pierde.'],
@@ -30,6 +36,8 @@ export const CHANGELOG = {
     ['📱', 'Grabar con el celular', 'Videos en horizontal o vertical para presentar tus mejores tomas.'],
   ],
   fixes: [
+    'Se quitaron unos rectángulos grises que aparecían junto a los focos con la calidad Alta (sombreado ambiental).',
+    'Los partidos con lluvia ya no muestran un reflejo blanco gigante en el centro de la cancha.',
     'El cielo de día ya no se ve blanco lechoso y las montañas ya no son siluetas planas.',
     'De noche las montañas y las casas lejanas ya no aparecen iluminadas como si fuera de día.',
     'Los destellos de los focos ya no tapan las graderías con un halo gigante.',
