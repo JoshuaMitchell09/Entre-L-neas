@@ -340,6 +340,7 @@ export class Screens {
         row('Corrección de color', sel('colorGrade', Object.entries(GRADES).map(([k, v]) => [k, v.label]), () => g.post?.configure())),
         row('Luz volumétrica y partículas', chk('volumetric')),
         row('Destellos de lente', chk('lensflare')),
+        row('Comparar capas de efectos', h('button', { class: 'btn small', onclick: () => this.compareScreen() }, '🎞️ Ver comparación')),
         row('Mostrar FPS', chk('showFps')),
         h('div', { class: 'muted', style: { fontSize: '12px', margin: '6px 0 14px' } }, 'Los cambios de calidad de sombras y público se aplican por completo al cargar el siguiente escenario.'),
         h('div', { class: 'h3' }, 'Control'), row('Sensibilidad', rng('sensitivity', 0.2, 3, 0.05)), row('Invertir eje Y', chk('invertY')),
@@ -494,6 +495,19 @@ export class Screens {
         h('div', {}, h('div', { class: 'h3' }, 'Portadas y publicaciones'), ...(A.covers?.length ? A.covers.slice(0, 14).map((x) => h('div', { class: 'tl-item' }, h('span', { class: 'tl-ic' }, '📰'), h('div', {}, h('b', {}, `«${x.head}»`), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${x.pub} · ${x.event} · ${x.score}/100`)))) : [h('div', { class: 'muted' }, 'Todavía no tenés portadas. Una foto de calidad alta abre la publicación de tu etapa.')]),
           A.awards?.length ? h('div', { class: 'h3', style: { marginTop: '12px' } }, 'Premios') : null, ...(A.awards || []).map((x) => h('div', { class: 'tl-item' }, h('span', { class: 'tl-ic' }, x.kind === 'anio' ? '🏆' : '🏅'), h('div', {}, h('b', {}, x.kind === 'anio' ? 'Foto del año' : 'Foto del mes'), h('div', { class: 'muted', style: { fontSize: '12px' } }, `«${x.head}» · ${x.score}/100`))))))));
     this.ui.openScreen('story', el);
+  }
+  // Comparación de capas: el mismo instante con cada efecto agregado
+  compareScreen() {
+    const g = this.game, back = g.state;
+    this.ui.closeScreen(true);
+    setTimeout(() => {
+      const url = g.compareLayers(); if (!url) return;
+      const el = h('div', { class: 'screen' }, h('div', { class: 'panel results', style: { maxWidth: '1200px' } },
+        h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' } }, h('div', {}, h('div', { class: 'h2', style: { margin: 0 } }, 'Del juguete al realismo'), h('div', { class: 'muted' }, 'El mismo instante, capa por capa: base, luces con brillo, luz volumétrica, destellos y lente, y color de cine.')),
+          h('div', { style: { display: 'flex', gap: '6px' } }, h('a', { class: 'btn small', href: url, download: 'entre-lineas-capas.jpg' }, '💾 Guardar imagen'), h('button', { class: 'btn small primary', onclick: () => { this.ui.closeScreen(); if (back === 'play') { g.input.wantLock = true; g.input.requestLock(); } } }, 'Cerrar'))),
+        h('img', { src: url, style: { width: '100%', marginTop: '10px', borderRadius: '8px' } })));
+      this.ui.openScreen('compare', el);
+    }, 80);
   }
   // ================= RESULTADOS =================
   results(res, photos, onContinue) {
