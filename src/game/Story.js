@@ -85,7 +85,7 @@ export class Story {
     const home = g.team(ev.home), away = g.team(ev.away);
     const routeFan = () => {
       const start = new THREE.Vector3(rand(-150, 150), 0, P + rand(0.8, 3.2));
-      const mid = new THREE.Vector3(rand(-30, 30), 0, P - rand(4, 10));
+      const mid = st.cfg.open ? new THREE.Vector3(rand(-2.5, 2.5), 0, P - rand(3, 5)) : new THREE.Vector3(rand(-30, 30), 0, P - rand(4, 10)); // en el complejo se entra por el portón
       const nearGate = new THREE.Vector3(pick([-20, -14, 14, 20]), 0, st.gateZ + rand(3, 8));
       return [start, mid, nearGate, new THREE.Vector3(rand(-40, 40), 0, st.gateZ + rand(12, 28)), start];
     };

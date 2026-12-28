@@ -91,8 +91,11 @@ export class Screens {
     const el = h('div', { class: 'screen' }, h('div', { class: 'panel confirm', style: { width: '560px', textAlign: 'left' } },
       h('div', { class: 'h2' }, 'Nueva carrera'), h('div', { class: 'muted', style: { marginBottom: '14px' } }, 'Tu nombre aparecerá en la acreditación y en los créditos de tus fotos.'),
       name, h('div', { style: { marginTop: '14px' } }, picker),
+      h('div', { class: 'h3', style: { marginTop: '16px' } }, '¿Dónde empezás?'),
+      h('div', { class: 'start-opts' }, ...[['inicio', '📷 Desde el principio', 'Mejengas con los compas, ligas menores y subir paso a paso (recomendado).'], ['segunda', '🏟️ Segunda División', 'Saltate el inicio: ya tenés tu primera acreditación en El Llano.'], ['primera', '🪪 Primera División', 'Directo a Ascenso Total, la acreditación de la Liga y los estadios grandes.']].map(([k, t, d]) =>
+        h('button', { class: 'start-opt' + ((this.draftStart || 'inicio') === k ? ' on' : ''), onclick: (e) => { this.draftStart = k; e.currentTarget.parentNode.querySelectorAll('.start-opt').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } }, h('b', {}, t), h('span', { class: 'muted' }, d)))),
       h('div', { class: 'acts', style: { justifyContent: 'flex-end' } }, h('button', { class: 'btn', onclick: () => this.mainMenu() }, 'Volver'),
-        h('button', { class: 'btn primary', onclick: () => { const nm = name.value.trim() || 'Fotógrafo'; const photo = this.draftPhoto || null; openCustomizer(g, { title: `${nm}: tu fotógrafo`, confirm: 'Comenzar carrera →', onBack: () => this.newGameDialog(), onDone: (look) => { this.draftName = null; this.draftPhoto = null; g.newGame(nm, look, photo); } }); } }, 'Siguiente: apariencia →'))));
+        h('button', { class: 'btn primary', onclick: () => { const nm = name.value.trim() || 'Fotógrafo'; const photo = this.draftPhoto || null; openCustomizer(g, { title: `${nm}: tu fotógrafo`, confirm: 'Comenzar carrera →', onBack: () => this.newGameDialog(), onDone: (look) => { const start = this.draftStart || 'inicio'; this.draftName = null; this.draftPhoto = null; this.draftStart = null; g.newGame(nm, look, photo, start); } }); } }, 'Siguiente: apariencia →'))));
     this.ui.openScreen('newgame', el); setTimeout(() => name.focus(), 50);
   }
   loadMenu(fromPause = false) {

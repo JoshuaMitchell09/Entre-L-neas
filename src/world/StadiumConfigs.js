@@ -116,16 +116,18 @@ STADIUMS.car = {
 // Cancha sintética chica en el centro, cercada con malla, con más canchas alrededor y una soda/gradería pequeña.
 STADIUMS.fut7 = {
   id: 'fut7', name: 'Complejo Fut 7 El Roble', city: 'Hatillo', capacity: 300, tier: 0, league: 'amigos',
+  // Complejo abierto de barrio: portón en la tapia, lote de piedra suelta para parquear y las canchas al frente
+  // (una de fut 7 y otra de fut 5), soda con techo de zinc, baños y graderías de cemento junto a la malla.
+  open: true,
   pitch: { L: 60, W: 38, apron: 3, goalW: 6, goalH: 2, players: 7 },
-  nearRows: 22, endRows: 0, farRows: 0, rowDepth: 0.8, rowHeight: 0.2,
-  roof: 'main', corners: false, lights: 'poles', poleH: 13, crowdDensity: 0.22, openSides: true, fenceH: 4, fenceHigh: 6,
-  poles: [[-36, -25], [36, -25], [-36, 25], [36, 25]], turf: true, smallBoard: true, ground: '#5a5e63',
-  seatColors: ['#3a3f46', '#2c3036'], seatPattern: 'solid', aisleColor: '#f2c500', aisleEvery: 12,
-  roofSpec: { near: { color: '#d8dde2', fascia: 'COMPLEJO FUT 7 EL ROBLE · SODA Y BAÑOS', fasciaColor: '#0f5132' } },
-  facade: '#eef0ea', facadeBand: '#0f5132', facadeText: 'COMPLEJO FUT 7 EL ROBLE', facadeH: 8.5,
-  extraFields: [{ x: -50, z: 0, rot: Math.PI / 2, l: 36, w: 20, goalW: 3, goalH: 2, turf: true, players: 6 }, { x: 50, z: 0, rot: Math.PI / 2, l: 36, w: 20, goalW: 3, goalH: 2, turf: true, players: 4 }],
+  nearRows: 0, endRows: 0, farRows: 0, rowDepth: 0.8, rowHeight: 0.2,
+  roof: 'none', corners: false, lights: 'poles', poleH: 13, crowdDensity: 0.35, openSides: true, fenceH: 4, fenceHigh: 6,
+  poles: [[-36, -25], [36, -25], [-36, 25], [36, 25], [63, -25], [63, 25]], turf: true, smallBoard: true, ground: '#5a5e63',
+  seatColors: ['#9a968c', '#9a968c'], seatPattern: 'solid', aisleColor: '#f2c500', aisleEvery: 0,
+  facade: '#eef0ea', facadeBand: '#0f5132',
+  extraFields: [{ x: 49, z: 0, rot: Math.PI / 2, l: 40, w: 22, goalW: 3, goalH: 2, turf: true, players: 10 }],
   hasBarra: false, tifo: 'Mejengas',
-  description: 'Canchas sintéticas de fut 7 en el barrio: la mejenga de los jueves con los compas.',
+  description: 'Complejo de barrio: portón, parqueo de piedra suelta y las canchas de fut 7 y fut 5 al frente.',
 };
 STADIUMS.fut5 = {
   id: 'fut5', name: 'Fut 5 La Bodega', city: 'Desamparados', capacity: 150, tier: 0, league: 'amigos',

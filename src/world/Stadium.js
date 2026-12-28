@@ -45,8 +45,7 @@ export class Stadium {
     this.buildRoofAndLights();
     this.buildScoreboard();
     this.buildExtraFields();
-    this.buildInterior();
-    this.buildSecurity();
+    if (cfg.open) this.buildOpenGrounds(); else { this.buildInterior(); this.buildSecurity(); }
     this.defineZones();
     for (const t of this.trainees || []) t.h.root.traverse((o) => { o.userData.noMerge = true; });
     for (const d of this.doors) d.pivot.userData.noMerge = true;
@@ -72,8 +71,8 @@ export class Stadium {
     m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = receive; parent.add(m); return m;
   }
   buildGround() {
-    // Superficie exterior y plataforma perimetral (alrededor de la cancha)
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(2 * APRON_X + 2, 2 * APRON_Z + 2), this.cfg.ground ? new THREE.MeshStandardMaterial({ map: TX.concreteTexture(this.cfg.ground, 9, [30, 22]), roughness: 0.95 }) : this.m.track);
+    // Superficie exterior y plataforma perimetral (alrededor de la cancha). Complejo abierto: lote de piedra suelta
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(2 * APRON_X + 2, 2 * APRON_Z + 2), this.cfg.open ? new THREE.MeshStandardMaterial({ map: TX.gravelTexture([26, 18]), roughness: 0.95 }) : this.cfg.ground ? new THREE.MeshStandardMaterial({ map: TX.concreteTexture(this.cfg.ground, 9, [30, 22]), roughness: 0.95 }) : this.m.track);
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.01; outer.receiveShadow = true; this.group.add(outer);
   }
   buildPitch() {
@@ -194,6 +193,8 @@ export class Stadium {
     return { grp, D: 0.4, topY: H };
   }
   stand(rows, len, rd, rh, { cutout = null, crowdSeats, rotY, origin, tier = null, banner = null }) {
+    // Complejo abierto: del lado del parqueo no hay gradería ni malla (se ven las canchas desde el portón)
+    if (rows === 0 && this.cfg.open && rotY === 0 && origin.z > 0) return { grp: new THREE.Group(), D: 0, topY: this.frontY };
     if (rows === 0 && this.cfg.openSides) return this.fenceSide(len, rotY, origin);
     const geos = [], seatPos = [], aisleGeos = [];
     const fy = this.frontY, cfg = this.cfg;
@@ -295,11 +296,30 @@ export class Stadium {
     };
     // Colisiones: frentes de gradería (el jugador no puede subir) — lado cercano con hueco del túnel
     const wall = 0.6;
-    this.col.add(-APRON_X - 40, 0, APRON_Z - 0.3, -3, 30, APRON_Z + wall);
-    this.col.add(3, 0, APRON_Z - 0.3, APRON_X + 40, 30, APRON_Z + wall);
-    this.col.add(-APRON_X - 40, 0, -APRON_Z - this.D.far - 1, APRON_X + 40, 30, -APRON_Z + 0.3);
-    this.col.add(APRON_X - 0.3, 0, -APRON_Z - 1, APRON_X + this.D.end + 1, 30, APRON_Z + 1);
-    this.col.add(-APRON_X - this.D.end - 1, 0, -APRON_Z - 1, -APRON_X + 0.3, 30, APRON_Z + 1);
+    if (!cfg.open) {
+      this.col.add(-APRON_X - 40, 0, APRON_Z - 0.3, -3, 30, APRON_Z + wall);
+      this.col.add(3, 0, APRON_Z - 0.3, APRON_X + 40, 30, APRON_Z + wall);
+      this.col.add(-APRON_X - 40, 0, -APRON_Z - this.D.far - 1, APRON_X + 40, 30, -APRON_Z + 0.3);
+      this.col.add(APRON_X - 0.3, 0, -APRON_Z - 1, APRON_X + this.D.end + 1, 30, APRON_Z + 1);
+      this.col.add(-APRON_X - this.D.end - 1, 0, -APRON_Z - 1, -APRON_X + 0.3, 30, APRON_Z + 1);
+    } else {
+      // Malla perimetral del lote (fondo y laterales) y graderías de cemento junto a la cancha de fut 7
+      this.col.add(-APRON_X - 1, 0, -APRON_Z - 1, APRON_X + 1, 6, -APRON_Z + 0.4);
+      for (const sx of [-1, 1]) this.col.add(sx > 0 ? APRON_X - 0.4 : -APRON_X - 1, 0, -APRON_Z, sx > 0 ? APRON_X + 1 : -APRON_X + 0.4, 6, APRON_Z + 1);
+      const ez = this.P.W / 2 + this.P.apron;
+      this.bleachers = [];
+      // Graderías de cemento de 4 escalones, abiertas por detrás (como en las canchas de barrio)
+      const rd = 0.8, rh = 0.42, len = 18;
+      for (const sx of [-1, 1]) {
+        const cx = sx * 13, z0 = ez + 1.6;
+        for (let r = 0; r < 4; r++) {
+          const top = (r + 1) * rh;
+          this.box(len, top, rd, this.m.concrete, cx, top / 2, z0 + r * rd + rd / 2);
+          for (let x = -len / 2 + 0.5; x < len / 2 - 0.3; x += 0.6) if (Math.random() < density) seats.list.push({ x: cx + x, y: top + 0.02, z: z0 + r * rd + rd * 0.45, rot: Math.PI, row: r, lx: x });
+        }
+        this.col.add(cx - len / 2, 0, z0, cx + len / 2, 4 * rh, z0 + 4 * rd, 'nostand');
+      }
+    }
     // Público: colores de las aficiones (local mayoritario; barra visitante detrás de una portería)
     const total = seats.list.length;
     this.crowd = new Crowd(total + 10);
@@ -341,6 +361,12 @@ export class Stadium {
   buildRoofAndLights() {
     const cfg = this.cfg; const st = this.stands;
     if (cfg.roof === 'arcs') return this.buildArcRoofs();
+    if (cfg.open) { // complejo abierto: solo los postes de luz de las canchas
+      this.roofY = {};
+      const lampM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 0.1 }); this.game.env.register(lampM, 'emissiveIntensity', 0.1, 3, 'flood');
+      const glow = new THREE.SpriteMaterial({ map: TX.glowSprite('#fff2d8'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }); this.game.env.register(glow, 'opacity', 0, 0.8, 'flood');
+      return this.buildPoleLights(lampM, glow);
+    }
     const roofM = new THREE.MeshStandardMaterial({ color: 0xd8dde2, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide });
     const trussM = stdMat('#eef1f4', 0.45, 0.6);
     const addRoof = (len, D, topY, rotY, origin, truss = false, o = {}) => {
@@ -632,6 +658,57 @@ export class Stadium {
     this.sbTex.needsUpdate = true;
   }
   // Pasillos interiores bajo la tribuna principal: túnel, vestuarios, sala de prensa.
+  // Complejo de canchas abierto (fut 7 de barrio): sin edificio ni fachada. Una soda con techo de zinc, baños,
+  // mesas de plástico y la cancha de fut 5 al lado. El portón y el parqueo de piedra suelta los arma la ciudad.
+  buildOpenGrounds() {
+    const gz = this.gateZ, cfg = this.cfg, H = this.home.colors;
+    const zinc = new THREE.MeshStandardMaterial({ map: TX.zincRoofTexture([3, 2]), roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide });
+    const wallM = new THREE.MeshStandardMaterial({ map: TX.paintedWallTexture(cfg.facade || '#eef0ea', 41, { band: cfg.facadeBand || '#0f5132' }), roughness: 0.9 });
+    const postM = stdMat('#5b4636', 0.8), plastic = stdMat('#f2f2f2', 0.55), plasticR = stdMat('#c8102e', 0.55);
+    // --- Soda (rancho con techo de zinc y mostrador) ---
+    const sx = -49, sz = -6, sw = 14, sd = 9;
+    this.box(sw, 2.8, 0.25, wallM, sx, 1.4, sz - sd / 2); this.col.addCentered(sx, sz - sd / 2, sw, 0.3, 2.8);
+    for (const e of [-1, 1]) { this.box(0.25, 2.8, sd, wallM, sx + e * sw / 2, 1.4, sz); this.col.addCentered(sx + e * sw / 2, sz, 0.3, sd, 2.8); }
+    this.box(sw - 0.5, 1.05, 0.6, stdMat('#8a5a34', 0.7), sx, 0.52, sz - 1.2); this.col.addCentered(sx, sz - 1.2, sw - 0.5, 0.7, 1.05, 0, 'nostand');
+    this.box(sw - 0.5, 0.06, 0.8, stdMat('#d9c7a6', 0.5), sx, 1.08, sz - 1.2, { cast: false });
+    for (const [x, z] of [[sx - sw / 2, sz + sd / 2 + 3], [sx + sw / 2, sz + sd / 2 + 3], [sx, sz + sd / 2 + 3]]) { this.box(0.16, 3.2, 0.16, postM, x, 1.6, z); this.col.addCentered(x, z, 0.25, 0.25, 3); }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(sw + 1.4, 0.06, sd + 4.4), zinc); roof.position.set(sx, 3.25, sz + 1.6); roof.rotation.x = 0.07; roof.castShadow = true; this.group.add(roof);
+    const menu = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.3), new THREE.MeshBasicMaterial({ map: TX.signTexture('SODA · CASADOS · REFRESCOS · BIRRAS', cfg.facadeBand || '#0f5132', '#ffffff', 1024, 200, 'bold 60px Arial') }));
+    menu.position.set(sx, 2.25, sz - sd / 2 + 0.14); this.group.add(menu);
+    const fridge = this.box(1.2, 1.9, 0.7, stdMat('#c8102e', 0.4, 0.2), sx + 4.6, 0.95, sz - 3.9); fridge.userData.noMerge = false;
+    // Mesas y sillas plásticas bajo el alero (mirando a las canchas)
+    for (let i = 0; i < 4; i++) {
+      const tx = sx - 4.8 + i * 3.2, tz = sz + 2.6;
+      this.box(1, 0.05, 1, plastic, tx, 0.74, tz, { cast: false }); this.box(0.08, 0.72, 0.08, plastic, tx, 0.36, tz, { cast: false });
+      for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { const cx = tx + Math.sin(a) * 0.75, cz = tz + Math.cos(a) * 0.75; this.box(0.42, 0.05, 0.42, i % 2 ? plasticR : plastic, cx, 0.44, cz, { cast: false }); }
+      this.col.addCentered(tx, tz, 1.1, 1.1, 0.8, 0, 'nostand');
+    }
+    this.foodTablesOpen = [];
+    // --- Baños ---
+    const bx = -49, bz = 12;
+    this.box(8, 2.6, 4, wallM, bx, 1.3, bz); this.col.addCentered(bx, bz, 8, 4, 2.6);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.06, 4.8), zinc); br.position.set(bx, 2.75, bz); br.rotation.z = 0.06; this.group.add(br);
+    for (const [x, t] of [[bx - 2, 'HOMBRES'], [bx + 2, 'MUJERES']]) {
+      this.box(0.9, 2, 0.06, stdMat(t === 'HOMBRES' ? '#2f5d8a' : '#a83a6a', 0.5), x, 1, bz + 2.03, { cast: false });
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.32), new THREE.MeshBasicMaterial({ map: TX.signTexture('🚻 ' + t, '#111', '#fff', 256, 60, 'bold 34px Arial') })); s.position.set(x, 2.25, bz + 2.05); this.group.add(s);
+    }
+    // --- Banca de espera y basureros junto a la malla de la cancha ---
+    for (const x of [-26, 26]) { this.box(3, 0.08, 0.45, stdMat('#8a5a34', 0.7), x, 0.46, this.P.W / 2 + this.P.apron + 0.9); }
+    // Puntos de referencia para la historia (no hay sala de prensa ni vestuarios en un complejo de barrio)
+    const stub = new THREE.Vector3(sx, 0, sz + 2);
+    this.pressDoor = { center: new THREE.Vector3(0, -100, 0), isOpen: true, open() {}, close() {}, update() {} };
+    this.lockerDoors = []; this.interior = null;
+    // Laptop sobre el mostrador de la soda (para entregar las fotos en el modo arcade)
+    this.box(0.36, 0.02, 0.25, this.m.darkSteel, sx - 5, 1.12, sz - 1.2, { cast: false });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.24), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x4a8ad4, emissiveIntensity: 0.9 })); scr.position.set(sx - 5, 1.25, sz - 1.32); scr.rotation.x = -0.25; this.group.add(scr);
+    this.pressLaptops = [new THREE.Vector3(sx - 5, 1.1, sz - 0.6)];
+    this.gate = { isOpen: true, watch: null, open() {}, close() {}, update() {}, center: new THREE.Vector3(0, 0, gz + 30) };
+    Object.assign(this.spots, {
+      laptop: stub.clone(), prepBench: new THREE.Vector3(sx - 3, 0.5, sz + 2.6), prepStand: new THREE.Vector3(sx - 3, 0, sz + 3.6), pressRoom: stub.clone(), hall: stub.clone(),
+      tunnelMouth: new THREE.Vector3(0, 0, this.P.W / 2 + this.P.apron + 0.5), guard: new THREE.Vector3(3, 0, gz + 28),
+      gateOutside: new THREE.Vector3(0, 0, gz + 30.5), gateInside: new THREE.Vector3(0, 0, gz + 26), soda: new THREE.Vector3(sx, 0, sz + 0.4),
+    });
+  }
   buildInterior() {
     const z0 = 50, z1 = this.gateZ - 0.3, x0 = -12, x1 = 12, H = 3.6;
     this.interior = { x0: -24, x1: x1, z0: APRON_Z, z1 };

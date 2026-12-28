@@ -194,16 +194,26 @@ export class Game {
   }
   // ---------------- Partidas ----------------
   get female() { return this.player?.look?.gender === 'mujer'; }
-  async newGame(name, look, photo = null) {
+  async newGame(name, look, photo = null, start = 'inicio') {
     this.arcade = false;
     if (look) this.player.applyLook(look);
     this.playerName = name; this.profileId = 'p_' + Date.now(); this.cardPhoto = photo;
     await this.photos.setProfile(this.profileId);
     this.career.reset(); this.inventory.reset(); this.missions.active = []; this.missions.done = []; this.story.introDone = false; this.phone.reset();
-    this.career.tier = 0; this.career.pendingChapter = null; this.career.chaptersSeen = [1];
+    const c = this.career;
+    c.tier = 0; c.pendingChapter = null; c.chaptersSeen = [1];
+    // Saltarse el inicio: empezar directamente en la Segunda o en la Primera División
+    if (start === 'segunda' || start === 'primera') {
+      const prim = start === 'primera';
+      c.tier = prim ? 3 : 2; c.chaptersSeen = prim ? [1, 2, 3, 4] : [1, 2, 3];
+      c.reputation = prim ? 18 : 10; c.money = prim ? 90000 : 60000;
+      Object.assign(c.flags, { metMariana: true, mailApp: true, skippedIntro: start });
+      this.story.introDone = true;
+      c.storyArc.mark(prim ? '🪪' : '🏟️', prim ? 'Empezaste tu carrera en la Primera División con Ascenso Total' : 'Empezaste tu carrera en la Segunda División, en El Llano');
+    }
     this.saves.save('auto');
     this.ui.closeScreen(true);
-    await showChapter(this.ui, 1);
+    await showChapter(this.ui, c.tier === 3 ? 4 : c.tier === 2 ? 3 : 1);
     await this.startEvent(this.firstEventOfTier());
   }
   // ---------- Grupo de luces puntuales ----------
@@ -304,7 +314,7 @@ export class Game {
     inv.credential = { eventId: 'arcade', event: 'Arcade', home: cfg.home, away: cfg.away, stadium: STADIUMS[cfg.stadium].name, date: '', number: 'ARC-001' };
     inv.prepared = true; this.story.stage = 'briefed'; this.story.inBowlOnce = true; this.story.briefed = true;
     this.stadium.gate.open();
-    this.player.place(57.2, -12, -Math.PI / 2); this.player.crouch = false;
+    if (this.stadium.mini) this.player.place(this.stadium.P.L / 2 + this.stadium.P.apron * 0.6, -8, -Math.PI / 2); else this.player.place(57.2, -12, -Math.PI / 2); this.player.crouch = false;
     this.player.setCameraEquipped(true); this.player.avatar.setLensLength(inv.lens.max);
     this.follow.yaw = -Math.PI / 2; this.follow.pitch = 0.15; this.follow.snap(this.player);
     this.clock = cfg.start === 'kickoff' ? T.kickoff : cfg.start === 'early' ? T.kickoff - 150 : T.kickoff - 4;
@@ -504,7 +514,7 @@ export class Game {
     // Interacción contextual
     if (freeMove && !this.photoMode.active) this.ui.setPrompt(this.interaction.update(p.pos, p.forward)); else this.ui.setPrompt(null);
     // Mundo
-    const outside = st && p.pos.z > st.gateZ + 0.5, deepInside = st && p.pos.z < st.gateZ - 3;
+    const outside = st && p.pos.z > st.gateZ + (st.cfg.open ? 34.5 : 0.5), deepInside = st && p.pos.z < st.gateZ - 3;
     if (m) {
       m.update(dt);
       m.group.visible = !outside && this.crowdLife.pitchVisible;
@@ -536,7 +546,7 @@ export class Game {
     this.story.update(dt); this.rules.update(dt); this.crowdLife.update(dt); this.phone.update(dt); this.travel.update(dt); this.phoneCam.update(dt);
     this.env.update(dt, st && Math.abs(p.pos.x) < 75 && Math.abs(p.pos.z) < 48 ? new THREE.Vector3(0, 0, 0) : this.camera.position, this.time, this.clock / 60);
     // Audio
-    const interior = st && p.pos.z > APRON_Z + 0.5 && p.pos.z < st.gateZ && Math.abs(p.pos.x) < 25;
+    const interior = st && !st.cfg.open && p.pos.z > APRON_Z + 0.5 && p.pos.z < st.gateZ && Math.abs(p.pos.x) < 25;
     this.audio.updateListener(this.camera);
     this.audio.update(dt, { inStadiumBowl: st && Math.abs(p.pos.x) < APRON_X + 1 && Math.abs(p.pos.z) < APRON_Z + 0.5, interior, distToStadium: st ? Math.max(0, p.pos.z - st.gateZ) : 0,
       excite: m ? m.excite : 0.1, weather: this.env.weather, time: this.env.time, crowd: true, city: true, clasico: !!(this.stadium?.cfg.clasico || this.career.event?.clasico) });
