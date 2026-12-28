@@ -250,6 +250,7 @@ export class City {
       const z = P + 3.6;
       this.box(0.15, 6, 0.15, stdMat('#3a3f44', 0.5, 0.7), x, 3, z); this.box(0.15, 0.1, 1.5, stdMat('#3a3f44', 0.5, 0.7), x, 6, z + 0.7);
       this.box(0.4, 0.15, 0.6, lampM, x, 5.9, z + 1.3);
+      (this.lampHeads ||= []).push(new THREE.Vector3(x, 5.82, z + 1.3));
       this.col.addCentered(x, z, 0.25, 0.25, 6);
       if (Math.abs(x) < 30) { const l = new THREE.PointLight(0xffc98a, 0, 22, 1.6); l.position.set(x, 5.6, z + 1.3); this.group.add(l); this.game.env.register(l, 'intensity', 0, 30); }
     }

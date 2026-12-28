@@ -104,7 +104,9 @@ export class LiveView {
     c.fov = Math.min(60, Math.max(4, g.photoMode?.vfov || 30)); c.updateProjectionMatrix();
     const r = g.renderer, vm = g.viewModel?.root, vis = vm?.visible;
     if (vm) vm.visible = false;
+    const fg = g.atmos?.flareGroup, fgv = fg?.visible; if (fg) fg.visible = false; // los destellos están ubicados para la cámara principal
     r.setRenderTarget(this.rt); r.render(g.scene, c); r.setRenderTarget(null);
+    if (fg) fg.visible = fgv;
     if (vm) vm.visible = vis;
   }
 }

@@ -88,6 +88,7 @@ export function buildAvenue(city) {
   const lp = new THREE.InstancedMesh(poleG, stdMat('#3a3f44', 0.5, 0.7), lamps.length), la = new THREE.InstancedMesh(armG, stdMat('#3a3f44', 0.5, 0.7), lamps.length), lh = new THREE.InstancedMesh(headG, lampM, lamps.length);
   lamps.forEach(([x, z, f], i) => { m4.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), f > 0 ? 0 : Math.PI), s.set(1, 1, 1)); lp.setMatrixAt(i, m4); la.setMatrixAt(i, m4); lh.setMatrixAt(i, m4); col.addCentered(x, z, 0.25, 0.25, 6); });
   g.add(lp, la, lh);
+  for (const [x, z, f] of lamps) (city.lampHeads ||= []).push(new THREE.Vector3(x, 5.82, z + 1.2 * f));
   // Paradas de bus
   city.busStops = [];
   for (const b of BUS_STOPS) {
