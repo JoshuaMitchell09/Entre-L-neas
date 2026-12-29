@@ -1,37 +1,54 @@
 import * as THREE from 'three';
 import * as TX from '../gfx/Textures.js';
 import { stdMat } from '../characters/Humanoid.js';
+import { VENUES, WX0, WX1, HOME_WX, STOPS_W, LOT_HALF, world } from './WorldMap.js';
+import { STADIUMS } from './StadiumConfigs.js';
+import { buildVenueShell, clearShellCache } from './VenueShells.js';
+import { CROSS_X, DT } from './Downtown.js';
 
 /*
  * Ampliación de la ciudad: la avenida sigue ~600 m al oeste hasta el barrio donde vive el fotógrafo.
  * Materiales compartidos (pocas texturas) para que el fusionado de geometría deje pocos draw calls;
  * árboles y faroles en InstancedMesh.
  */
-export const AVE_X0 = -170, AVE_X1 = -790, HOME_X = -752;
-export const BUS_STOPS = [
-  { x: HOME_X + 22, name: 'Barrio Los Ángeles' },
-  { x: -560, name: 'Iglesia' },
-  { x: -360, name: 'Mercado' },
-  { x: -205, name: 'Parque' },
-  { x: -48, name: 'Estadio' },
-];
+// Valores en coordenadas locales del nivel (dependen del estadio del evento: ver WorldMap). Son «live bindings».
+export let AVE_X0 = -170, AVE_X1 = -790, AVE_XE = 170, HOME_X = -752;
+export let BUS_STOPS = [];
+export function configureAvenue(shift) {
+  AVE_X0 = -170; AVE_X1 = WX0 - shift; AVE_XE = WX1 - shift; HOME_X = HOME_WX - shift;
+  BUS_STOPS = STOPS_W.map((b) => ({ ...b, x: b.x - shift }));
+}
+configureAvenue(0);
 const PALETTE = ['#e9d8a6', '#f4a261', '#a8dadc', '#ffb4a2', '#d8f3dc', '#ffd6a5', '#caf0f8', '#e5989b', '#cdb4db', '#b5e48c', '#f1faee', '#d6ccc2'];
 
 export function buildAvenue(city) {
   const g = city.group, col = city.col, P = city.P, rnd = city.rnd, env = city.game.env;
-  const len = AVE_X0 - AVE_X1, cx = (AVE_X0 + AVE_X1) / 2;
+  clearShellCache(); city.lampHeadsFar ||= [];
+  const shift = world.shift;
+  // La avenida recorre toda la ciudad; el tramo del estadio del evento (x ±170) lo arma la calle propia del estadio
+  const SEGS = [[AVE_X1, AVE_X0], [170, AVE_XE]];
+  const lots = VENUES.filter((v) => v.id !== world.id).map((v) => ({ ...v, lx: v.x - shift }));
+  const inLot = (x, m = 0) => lots.some((v) => Math.abs(x - v.lx) < LOT_HALF + m);
   // Suelo, calzada, aceras y marcas
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(len + 300, 700), new THREE.MeshStandardMaterial({ color: 0x55703f, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(cx - 100, -0.035, P); ground.receiveShadow = true; g.add(ground);
-  const road = new THREE.MeshStandardMaterial({ map: TX.asphaltTexture([len / 11, 3]), roughness: env.wet ? 0.28 : 0.85 });
-  city.plane(len, 12, road, cx, 0, P + 10);
-  const walk = new THREE.MeshStandardMaterial({ map: TX.sidewalkTexture([len / 4.5, 2]), roughness: 0.9 });
-  city.box(len, 0.15, 4, walk, cx, 0.075, P + 2, { cast: false }); city.box(len, 0.15, 4, walk, cx, 0.075, P + 18, { cast: false });
-  col.add(AVE_X1, 0, P, AVE_X0, 0.15, P + 4, 'curb'); col.add(AVE_X1, 0, P + 16, AVE_X0, 0.15, P + 20, 'curb');
-  const line = new THREE.MeshBasicMaterial({ color: 0xf2c94c });
-  for (let x = AVE_X1 + 3; x < AVE_X0; x += 6) city.plane(3, 0.15, line, x, 0.012, P + 10);
-  const white = new THREE.MeshBasicMaterial({ color: 0xeeeeee });
-  for (const zx of [-300, -480, -640]) for (let i = 0; i < 8; i++) city.plane(0.6, 11, white, zx - 3.5 + i, 0.013, P + 10);
+  const total = AVE_XE - AVE_X1, gcx = (AVE_X1 + AVE_XE) / 2;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(total + 600, 1600), new THREE.MeshStandardMaterial({ color: 0x55703f, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(gcx, -0.035, P); ground.receiveShadow = true; g.add(ground);
+  const line = new THREE.MeshBasicMaterial({ color: 0xf2c94c }), white = new THREE.MeshBasicMaterial({ color: 0xeeeeee });
+  // Calles laterales (cerradas al fondo) cada tanto; las transversales del Centro llegan hasta la Calle Central
+  const sideW = []; for (let wx = WX0 + 140; wx < WX1 - 100; wx += 230) sideW.push(wx - shift);
+  const gapsN = [...sideW.filter((x) => !CROSS_X.some((c) => Math.abs(c - x) < 40)), ...CROSS_X], gapsS = sideW.filter((x) => !inLot(x, 10) && Math.abs(x - HOME_X) > 30);
+  for (const [a, b] of SEGS) {
+    const len = b - a, cx = (a + b) / 2;
+    const road = city.carMat('aveRoad' + Math.round(len), () => new THREE.MeshStandardMaterial({ map: TX.asphaltTexture([len / 11, 3]), roughness: env.wet ? 0.28 : 0.85 }));
+    city.plane(len, 12, road, cx, 0, P + 10);
+    const walk = city.carMat('aveWalk' + Math.round(len), () => new THREE.MeshStandardMaterial({ map: TX.sidewalkTexture([len / 4.5, 2]), roughness: 0.9 }));
+    city.box(len, 0.15, 4, walk, cx, 0.075, P + 2, { cast: false }); city.box(len, 0.15, 4, walk, cx, 0.075, P + 18, { cast: false });
+    col.add(a, 0, P, b, 0.15, P + 4, 'curb'); col.add(a, 0, P + 16, b, 0.15, P + 20, 'curb');
+    for (let x = a + 3; x < b; x += 6) city.plane(3, 0.15, line, x, 0.012, P + 10);
+  }
+  for (const zx of [...gapsN, ...gapsS]) if (zx < AVE_X0 || zx > 170) for (let i = 0; i < 8; i++) city.plane(0.6, 11, white, zx - 3.5 + i, 0.013, P + 10);
+  // Los demás estadios y complejos de la ciudad
+  city.venueShells = lots.map((v) => ({ ...v, ...buildVenueShell(city, STADIUMS[v.id], v.lx) }));
   // Materiales compartidos de edificios
   const walls = PALETTE.map((c, i) => { const m = new THREE.MeshStandardMaterial({ map: TX.paintedWallTexture(c, 200 + i, { band: TX.shade(c, -40) }), roughness: 0.9 }); return m; });
   const winM = new THREE.MeshStandardMaterial({ map: TX.windowTexture(false), roughness: 0.2, metalness: 0.2, emissive: 0xffd28a, emissiveIntensity: 0, emissiveMap: TX.windowTexture(true) }); env.register(winM, 'emissiveIntensity', 0, 0.45);
@@ -46,24 +63,26 @@ export function buildAvenue(city) {
       const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.2), winM); win.position.set(wx, fy, fz); if (facing < 0) win.rotation.y = Math.PI; g.add(win);
     }
     const door = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.3), doorM); door.position.set(x + (rnd() - 0.5) * (w - 3), 1.15, fz + facing * 0.01); if (facing < 0) door.rotation.y = Math.PI; g.add(door);
-    if (rnd() < 0.35) { const [name, bg] = SIGNS[si++ % SIGNS.length]; const s = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w - 0.6, 6.5), 0.85), new THREE.MeshBasicMaterial({ map: TX.signTexture(name, bg, '#ffffff', 768, 110, 'bold 56px Georgia, serif') })); s.position.set(x, 3.0, fz + facing * 0.03); if (facing < 0) s.rotation.y = Math.PI; g.add(s); }
+    if (rnd() < 0.35) { const A = TX.signAtlas('ave', SIGNS); const s = new THREE.Mesh(A.geo(si++ % SIGNS.length, Math.min(w - 0.6, 6.5), 0.85), A.mat); s.position.set(x, 3.0, fz + facing * 0.03); if (facing < 0) s.rotation.y = Math.PI; g.add(s); }
     if (h < 6 && rnd() < 0.6) { const e = city.box(w + 0.4, 0.06, 1.4, roofM, x, 3.2, z + facing * (d / 2 + 0.6)); e.rotation.x = facing * 0.15; }
   };
   // Lado norte (frente a la calle, mira hacia −z) y lado sur (mira hacia +z), dejando huecos de calles
-  const gaps = [-300, -480, -640];
+  const road = city.carMat('aveSideRoad', () => new THREE.MeshStandardMaterial({ map: TX.asphaltTexture([1, 1]), roughness: env.wet ? 0.28 : 0.85 }));
   for (const [zc, facing, depth] of [[P + 20.5 + 5, -1, 10], [P - 0.5 - 6, 1, 12]]) {
-    for (let x = AVE_X0; x > AVE_X1 + 2;) {
+    const gaps = facing < 0 ? gapsN : gapsS;
+    for (const [sa, sb] of SEGS) for (let x = sb; x > sa + 2;) {
       const w = 8 + Math.floor(rnd() * 9);
       const xc = x - w / 2;
+      if (facing > 0 && inLot(xc, w / 2)) { x -= w; continue; } // frente de otro estadio
       const nearGap = gaps.some((gx) => Math.abs(xc - gx) < w / 2 + 4);
       const home = facing > 0 && Math.abs(xc - HOME_X) < w / 2 + 9;
-      const stop = facing > 0 && BUS_STOPS.some((b) => Math.abs(xc - b.x) < 3 && b.x < AVE_X0);
+      const stop = facing > 0 && BUS_STOPS.some((b) => Math.abs(xc - b.x) < 3 && (b.x < AVE_X0 || b.x > 170));
       if (nearGap) { // calle lateral: hacia el norte sigue hasta el Centro; hacia el sur queda cerrada al fondo
-        const through = facing < 0 && Math.abs(gaps.find((gx) => Math.abs(xc - gx) < w / 2 + 4) - -390) < 100;
+        const through = facing < 0 && CROSS_X.some((cx) => Math.abs(xc - cx) < w / 2 + 4);
         if (!through) { city.box(8, 3, 0.3, walls[0], xc, 1.5, facing < 0 ? zc + depth / 2 : zc - depth / 2); col.addCentered(xc, facing < 0 ? zc + depth / 2 : zc - depth / 2, 8, 0.3, 3); }
         city.plane(8, depth, road, xc, 0.002, zc);
       } else if (!home && !stop) {
-        const h = rnd() < 0.25 ? 9 + rnd() * 6 : rnd() < 0.5 ? 6.5 : 4.2;
+        const h = rnd() < 0.18 ? 12 + rnd() * 14 : rnd() < 0.3 ? 9 + rnd() * 3 : rnd() < 0.5 ? 6.5 : 4.2; // algunos edificios altos a lo largo de la avenida
         building(xc, zc, w - 0.2, depth, h, facing);
       } else if (stop) building(xc, zc, w - 0.2, depth, 4.2, facing);
       x -= w;
@@ -71,11 +90,14 @@ export function buildAvenue(city) {
   }
   // Muro de cierre al oeste
   city.box(2, 6, 60, walls[1], AVE_X1 - 1, 3, P + 10); col.add(AVE_X1 - 2, 0, P - 25, AVE_X1, 8, P + 40);
+  city.box(2, 6, 60, walls[1], AVE_XE + 1, 3, P + 10); col.add(AVE_XE, 0, P - 25, AVE_XE + 2, 8, P + 40);
   // Árboles y faroles (instanciados)
   const trees = [], lamps = [];
   const clear = (x) => Math.abs(x - HOME_X) < 16 || BUS_STOPS.some((b) => Math.abs(x - b.x) < 6);
-  for (let x = AVE_X0 - 8; x > AVE_X1 + 5; x -= 18 + rnd() * 6) { if (!clear(x)) trees.push([x, P + 1.4 + rnd() * 0.4, 0.8 + rnd() * 0.4]); trees.push([x - 9, P + 18.6, 0.7 + rnd() * 0.4]); }
-  for (let x = AVE_X0 - 12; x > AVE_X1 + 5; x -= 28) { if (!clear(x)) lamps.push([x, P + 3.6, 1]); lamps.push([x - 14, P + 16.4, -1]); }
+  for (const [sa, sb] of SEGS) {
+    for (let x = sb - 8; x > sa + 5; x -= 18 + rnd() * 6) { if (!clear(x) && !inLot(x, -20)) trees.push([x, P + 1.4 + rnd() * 0.4, 0.8 + rnd() * 0.4]); trees.push([x - 9, P + 18.6, 0.7 + rnd() * 0.4]); }
+    for (let x = sb - 12; x > sa + 5; x -= 28) { if (!clear(x)) lamps.push([x, P + 3.6, 1]); lamps.push([x - 14, P + 16.4, -1]); }
+  }
   const trunkG = new THREE.CylinderGeometry(0.16, 0.24, 3, 7); trunkG.translate(0, 1.5, 0);
   const crownG = new THREE.IcosahedronGeometry(1.8, 1); crownG.translate(0, 4.0, 0);
   const tTr = new THREE.InstancedMesh(trunkG, stdMat('#6b4f35', 0.9), trees.length), tCr = new THREE.InstancedMesh(crownG, stdMat('#2f6b2a', 0.85), trees.length);
@@ -121,5 +143,8 @@ export function buildAvenue(city) {
   city.spots.home = new THREE.Vector3(hx - 2.5, 0, P + 1.6);
   city.spots.homeCar = new THREE.Vector3(hx + 4, 0, P + 5.6);
   // Límites: no se puede salir por detrás de los edificios
-  col.add(AVE_X1, 0, P - 26, AVE_X0, 12, P - 24); col.add(AVE_X1, 0, P + 36, -505, 12, P + 38); // detrás de la fila norte, desde x=-505 empieza el Centro
+  // Detrás de las filas de locales (sin cerrar el frente de los estadios ni el Centro)
+  const wallSegs = (z0, z1, holes) => { for (const [a, b] of SEGS) { let s0 = a; for (const [h0, h1] of holes.filter(([h0, h1]) => h1 > a && h0 < b).sort((p, q) => p[0] - q[0])) { if (h0 > s0) col.add(s0, 0, z0, h0, 12, z1); s0 = Math.max(s0, h1); } if (b > s0) col.add(s0, 0, z0, b, 12, z1); } };
+  wallSegs(P - 26, P - 24, lots.map((v) => [v.lx - LOT_HALF, v.lx + LOT_HALF]));
+  wallSegs(P + 36, P + 38, [[DT.west, DT.east]]);
 }

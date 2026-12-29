@@ -5,7 +5,7 @@ import { seededRandom } from '../core/MathUtil.js';
 import { mergeStatic } from '../gfx/Merge.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShopInterior, SHOP_KINDS } from './ShopInteriors.js';
-import { buildAvenue, AVE_X1 } from './Avenue.js';
+import { buildAvenue, AVE_X1, AVE_XE } from './Avenue.js';
 import { buildDowntown, CROSS_X } from './Downtown.js';
 
 const SHOPS = [
@@ -30,7 +30,7 @@ export class City {
     // Luz compartida de interiores (se crea desde el inicio para no recompilar materiales al entrar)
     if (this.shops.length) { this.shopLight = new THREE.PointLight(0xfff0d8, 0, 13, 1.4); this.group.add(this.shopLight); }
     for (const c of this.cars) c.obj.userData.noMerge = true;
-    this.merged = mergeStatic(this.group, 300);
+    this.merged = mergeStatic(this.group, 140); // bloques más chicos: se recortan por distancia en el mapa grande
   }
   box(w, h, d, mat, x, y, z, { cast = true, receive = true, ry = 0, parent = this.group } = {}) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = receive; parent.add(m); return m;
@@ -384,10 +384,11 @@ export class City {
       this.col.addCentered(x, P + 14.8, 4.3, 1.9, 1.5);
     }
     // Tráfico en movimiento (dos carriles) por toda la avenida, desde el barrio hasta el estadio
-    for (let i = 0; i < 16; i++) {
+    const nCars = Math.min(70, Math.round((AVE_XE - AVE_X1) / 75));
+    for (let i = 0; i < nCars; i++) {
       const dir = i % 2 ? 1 : -1, bus = false;
       const c = this.makeCar(CAR_COLORS[i % CAR_COLORS.length], bus);
-      c.position.set(AVE_X1 + 20 + i * 60, 0, P + 10 + (dir > 0 ? -2.8 : 2.8) * 1);
+      c.position.set(AVE_X1 + 20 + i * ((AVE_XE - AVE_X1 - 40) / nCars), 0, P + 10 + (dir > 0 ? -2.8 : 2.8) * 1);
       c.rotation.y = dir > 0 ? 0 : Math.PI;
       this.cars.push({ obj: c, dir, speed: bus ? 8 : 10 + this.rnd() * 5, v: 0, lane: P + 10 - dir * 2.8, honk: 0 });
       c.position.z = P + 10 - dir * 2.8;
@@ -395,7 +396,7 @@ export class City {
   }
   bounds() {
     const P = this.P;
-    this.col.add(-175, 0, this.gz, -168, 10, P - 0.6); this.col.add(168, 0, this.gz, 175, 10, P + 40);
+    this.col.add(-175, 0, this.gz, -168, 10, P - 0.6); this.col.add(168, 0, this.gz, 175, 10, P - 0.6);
     { let a = -175; for (const c of [...CROSS_X.filter((c) => c > -175 && c < 175), 175 + 7.2]) { const b = Math.min(175, c - 7.2); if (b > a) this.col.add(a, 0, P + 20.4, b, 10, P + 22); a = c + 7.2; } }
   }
   update(dt, playerPos, audio) {
@@ -434,8 +435,8 @@ export class City {
       c.honk -= dt;
       c.v += Math.max(-12 * dt, Math.min(4 * dt, target - c.v));
       c.obj.position.x += c.v * c.dir * dt;
-      if (c.obj.position.x > 185) c.obj.position.x = AVE_X1 + 5; if (c.obj.position.x < AVE_X1 + 5) c.obj.position.x = 185;
-      c.obj.visible = Math.abs(c.obj.position.x - playerPos.x) < 260;
+      if (c.obj.position.x > AVE_XE - 5) c.obj.position.x = AVE_X1 + 5; if (c.obj.position.x < AVE_X1 + 5) c.obj.position.x = AVE_XE - 5;
+      c.obj.visible = Math.abs(c.obj.position.x - playerPos.x) < 420;
     }
   }
 }

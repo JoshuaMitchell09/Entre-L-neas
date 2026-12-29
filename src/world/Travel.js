@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as TX from '../gfx/Textures.js';
 import { clamp, damp, dampAngle, rand, pick, formatMoney } from '../core/MathUtil.js';
-import { AVE_X1, BUS_STOPS, HOME_X } from './Avenue.js';
+import { AVE_X1, AVE_XE, BUS_STOPS, HOME_X } from './Avenue.js';
 
 /*
  * Transporte desde la casa hasta el estadio (sin pantallas de carga):
@@ -39,7 +39,9 @@ export class Travel {
       const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.4), new THREE.MeshBasicMaterial({ map: route })); sg.position.set(-5.51, 2.7, 0); sg.rotation.y = -Math.PI / 2; obj.add(sg);
       this.bus = { obj, kind: 'bus', v: 0, yaw: 0, L: 11, pos: new THREE.Vector3(), stopIdx: 0, wait: 0, stopped: false };
     }
-    this.bus.pos.set(withHome ? AVE_X1 + 8 : -260, 0, this.laneE()); this.bus.stopIdx = withHome ? 0 : 4; this.bus.wait = 0; this.bus.stopped = false; this.bus.v = 0; this.syncObj(this.bus);
+    // El bus aparece un poco antes de tu parada (la ruta recorre toda la avenida de oeste a este)
+    const bx = withHome ? HOME_X - 140 : -260; this.bus.pos.set(Math.max(AVE_X1 + 8, bx), 0, this.laneE());
+    this.bus.stopIdx = Math.max(0, BUS_STOPS.findIndex((st) => st.x - 2 > this.bus.pos.x)); this.bus.wait = 0; this.bus.stopped = false; this.bus.v = 0; this.syncObj(this.bus);
     // Interacciones
     I.add({ getPosition: () => this.car.pos.clone().setY(1), position: this.car.pos, radius: 3.4, prompt: () => (this.mode ? null : `<kbd>${g.ui.key('interact')}</kbd>Manejar tu carro`), onInteract: () => this.enter('drive', this.car) });
     I.add({ getPosition: () => this.busDoor(), position: this.bus.pos, radius: 4.2, prompt: () => (!this.mode && this.bus.stopped ? `<kbd>${g.ui.key('interact')}</kbd>Subir al bus (₡${FARE_BUS})` : null), onInteract: () => this.boardBus() });
@@ -57,7 +59,7 @@ export class Travel {
     g.player.setCameraEquipped(false); g.audio?.ui('door');
     this.camPos.copy(g.camera.position); this.camLook.copy(vehicle.pos);
     const k = g.ui.key('interact');
-    const help = mode === 'drive' ? `W/S acelerar y frenar · A/D girar · Espacio pitar · ${k} bajarte · C cámara` : `T adelantar el viaje · C cámara · ${k} bajarte en la parada`;
+    const help = (mode === 'drive' ? `W/S acelerar y frenar · A/D girar · Espacio pitar · ${k} bajarte · C cámara` : `T adelantar el viaje · C cámara · ${k} bajarte en la parada`) + ' · el GPS te guía (G lo muestra también a pie)';
     g.ui.toast(help, 'info', 5000);
   }
   exit() {
@@ -79,7 +81,7 @@ export class Travel {
   }
   // ---------- Taxi y Uber (desde el teléfono) ----------
   rideQuote(service) {
-    const g = this.game, x = g.player.pos.x, toStadium = x < -100, dest = toStadium ? -14 : HOME_X + 2, dist = Math.abs(dest - x);
+    const g = this.game, x = g.player.pos.x, toStadium = Math.abs(x) > 120, dest = toStadium ? -14 : HOME_X + 2, dist = Math.abs(dest - x);
     return { dest, toStadium, dist, price: Math.round((service === 'uber' ? 900 + dist * 2.6 : 1100 + dist * 3.3) / 50) * 50 };
   }
   requestRide(service) {
@@ -90,7 +92,7 @@ export class Travel {
     const color = service === 'taxi' ? '#c8102e' : pick(['#8d99ae', '#2a2a2a', '#f1faee', '#457b9d']);
     const obj = city.makeCar(color); obj.userData.noMerge = true;
     if (service === 'taxi') { const tri = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.3, 3), new THREE.MeshStandardMaterial({ color: 0xffd400, emissive: 0xffaa00, emissiveIntensity: 0.6 })); tri.position.set(0, 1.65, 0); obj.add(tri); }
-    const ride = { obj, kind: service, service, v: 0, yaw: 0, L: 4.2, pos: new THREE.Vector3(Math.max(AVE_X1 + 5, px - rand(90, 140)), 0, lane), state: 'coming', quote: q, line: 0, lineT: 3 };
+    const ride = { obj, kind: service, service, v: 0, yaw: 0, L: 4.2, pos: new THREE.Vector3(Math.max(AVE_X1 + 5, px - rand(90, 140)), 0, lane), state: 'coming', quote: q, line: 0, lineT: 3, spd: 22 };
     this.syncObj(ride); this.ride = ride;
     const eta = Math.round((px - ride.pos.x) / 11 + 2);
     g.ui.toast(`${service === 'uber' ? '📱 Uber' : '🚕 Taxi'} en camino: llega en ~${eta} s. Esperá en la acera de este lado. Viaje a ${q.toStadium ? 'el estadio' : 'tu casa'}: ${formatMoney(q.price)}.`, 'mission', 6000);
@@ -112,11 +114,11 @@ export class Travel {
       b.wait -= dt * k;
       if (b.wait <= 0 && !(this.mode === 'bus' && g.ui.screen)) { b.stopped = false; b.stopIdx++; }
     } else {
-      let target = 9;
-      if (nextStop) { const dx = nextStop.x - 2 - b.pos.x; if (dx < 26) target = Math.max(0, dx * 0.45); if (dx < 0.4) { b.stopped = true; b.v = 0; b.wait = this.mode === 'bus' ? 4 : 7; if (this.mode === 'bus') g.ui.toast(`🚏 Parada ${nextStop.name}. ${g.ui.key('interact')} para bajarte.`, 'info', 3500); } }
+      let target = 15;
+      if (nextStop) { const dx = nextStop.x - 2 - b.pos.x; if (dx < 26) target = Math.max(0, dx * 0.45); if (dx < 0.4) { b.stopped = true; b.v = 0; b.wait = this.mode === 'bus' ? 2.5 : 6; if (this.mode === 'bus') g.ui.toast(`🚏 Parada ${nextStop.name}. ${g.ui.key('interact')} para bajarte.`, 'info', 3500); } }
       for (const c of city.cars) if (c.dir > 0) { const d = c.obj.position.x - b.pos.x; if (d > 0 && d < 14) target = Math.min(target, c.v * 0.8); }
       b.v += clamp(target - b.v, -6 * dt * k, 2.2 * dt * k); b.pos.x += b.v * dt * k;
-      if (b.pos.x > 185) { b.pos.x = AVE_X1 + 6; b.stopIdx = 0; if (this.mode === 'bus') this.exit(); }
+      if (b.pos.x > AVE_XE - 6) { b.pos.x = AVE_X1 + 6; b.stopIdx = 0; if (this.mode === 'bus') this.exit(); }
     }
     this.syncObj(b);
     // Taxi / Uber
@@ -124,16 +126,16 @@ export class Travel {
     if (r) {
       if (r.state === 'coming') {
         const tx = g.player.pos.x - 1.5, dx = tx - r.pos.x;
-        const target = dx > 25 ? 12 : dx > 1 ? Math.max(2.5, dx * 0.8) : 0;
+        const target = dx > 25 ? 16 : dx > 1 ? Math.max(2.5, dx * 0.8) : 0;
         r.v += clamp(target - r.v, -8 * dt, 3 * dt); r.pos.x += r.v * dt;
         if (Math.abs(dx) < 1.2 || (dx < 0 && r.v < 0.5)) { r.state = 'waiting'; r.v = 0; g.audio?.honk?.(r.pos); g.ui.toast(`${r.service === 'uber' ? 'Tu Uber' : 'El taxi'} llegó. Acercate y presioná ${g.ui.key('interact')}.`, 'good', 3500); }
       } else if (r.state === 'driving') {
         const dir = Math.sign(r.quote.dest - r.pos.x) || 1, dx = (r.quote.dest - r.pos.x) * dir;
         if (dir < 0 && r.yaw === 0) { r.yaw = Math.PI; r.pos.z = P + 12.8; }
-        const target = dx > 30 ? 13 : dx > 1 ? Math.max(2.5, dx * 0.7) : 0;
+        const target = dx > 40 ? (r.spd || 13) : dx > 1 ? Math.max(2.5, dx * 0.6) : 0;
         for (const c of this.game.city.cars) if (c.dir === dir) { const d = (c.obj.position.x - r.pos.x) * dir; if (d > 0 && d < 12) r.v = Math.min(r.v, c.v + 1); }
         r.v += clamp(target - r.v, -7 * dt * k, 3 * dt * k); r.pos.x += r.v * dir * dt * k;
-        r.lineT -= dt * k; if (r.lineT <= 0 && r.line < 4) { r.line++; r.lineT = 9; g.ui.subtitle?.(r.service === 'uber' ? 'Conductor de Uber' : 'Taxista', DRIVER_LINES[r.service][r.line], 4.5); }
+        r.lineT -= dt * k; if (r.lineT <= 0 && r.line < 4) { r.line++; r.lineT = Math.max(9, Math.abs(r.quote.dest - r.pos.x) / 22 / 4); g.ui.subtitle?.(r.service === 'uber' ? 'Conductor de Uber' : 'Taxista', DRIVER_LINES[r.service][r.line], 4.5); }
         if (dx < 1.2) { r.state = 'done'; g.ui.toast(r.quote.toStadium ? '📍 Llegaste al estadio. ¡Buena cobertura!' : '🏠 Llegaste a tu casa.', 'good', 3000); this.exit(); }
       } else if (r.state === 'done') {
         r.v = Math.min(13, r.v + 3 * dt); r.pos.x += r.v * dt * (r.yaw ? -1 : 1);
@@ -149,13 +151,13 @@ export class Travel {
       if (thr > 0.05) c.v += 6.5 * Math.min(1, thr) * dt * (c.v < 0 ? 2 : 1);
       if (brk > 0.05) c.v -= (c.v > 0.3 ? 13 : 4) * Math.min(1, brk) * dt;
       c.v *= 1 - 0.12 * dt; if (!thr && !brk) c.v *= 1 - 0.5 * dt;
-      c.v = clamp(c.v, -5, 19);
+      c.v = clamp(c.v, -5, 24);
       const prev = c.pos.clone();
       c.yaw += steer * c.v / 2.6 * Math.tan(0.5) * dt;
       c.pos.x += Math.cos(c.yaw) * c.v * dt; c.pos.z -= Math.sin(c.yaw) * c.v * dt;
       // Mantenerse en la calle; chocar con el tráfico
       const zl = P + 4.6, zh = P + 15.4, pk = city.parking;
-      const inRoad = (c.pos.z >= zl && c.pos.z <= zh && c.pos.x >= AVE_X1 + 3 && c.pos.x <= 165) || (city.roads || []).some((r) => c.pos.x > r.x0 && c.pos.x < r.x1 && c.pos.z > r.z0 && c.pos.z < r.z1);
+      const inRoad = (c.pos.z >= zl && c.pos.z <= zh && c.pos.x >= AVE_X1 + 3 && c.pos.x <= AVE_XE - 3) || (city.roads || []).some((r) => c.pos.x > r.x0 && c.pos.x < r.x1 && c.pos.z > r.z0 && c.pos.z < r.z1);
       const inDrive = pk && c.pos.x > pk.entrance.x0 + 0.9 && c.pos.x < pk.entrance.x1 - 0.9 && c.pos.z > pk.z1 - 1.5 && c.pos.z < zl + 0.5;
       const inLot = pk && c.pos.x > pk.x0 + 1.2 && c.pos.x < pk.x1 - 1.2 && c.pos.z > pk.z0 + 1.2 && c.pos.z < pk.z1 - 0.4;
       if (!inRoad && !inDrive && !inLot) {
@@ -208,7 +210,7 @@ export class Travel {
   // Para el teléfono
   status() {
     const g = this.game, b = this.bus, st = BUS_STOPS[b?.stopIdx ?? 0];
-    const eta = st ? Math.max(0, Math.round((st.x - 2 - b.pos.x) / 8.5 + (b.stopped ? b.wait : 0))) : null;
+    const eta = st ? Math.max(0, Math.round((st.x - 2 - b.pos.x) / 13 + (b.stopped ? b.wait : 0))) : null;
     return { bus: st ? `Próximo bus a parada ${st.name}: ~${eta} s` : 'El bus terminó la ruta; vuelve a pasar en unos minutos.', ride: this.ride ? (this.ride.state === 'coming' ? 'Tu viaje viene en camino…' : this.ride.state === 'waiting' ? 'Tu viaje te está esperando.' : 'En viaje.') : null };
   }
 }

@@ -7,8 +7,11 @@ import { stdMat } from '../characters/Humanoid.js';
  * una calle paralela (Calle Central), edificios altos con volumen real (oficinas, apartamentos, hotel)
  * y un parque. Tres edificios se pueden recorrer por dentro: el centro comercial, el hotel y la torre de Ascenso Total.
  */
-export const CROSS_X = [-480, -300, -110, 80]; // calles transversales (norte-sur)
-export const DT = { west: -505, east: 140, cs0: 86, cs1: 104, north: 132 }; // z relativas a P
+// Posiciones locales (se desplazan según dónde quede el Centro respecto del estadio del evento)
+const CROSS_BASE = [-480, -300, -110, 80];
+export let CROSS_X = CROSS_BASE.slice(); // calles transversales (norte-sur)
+export const DT = { west: -505, east: 140, cs0: 86, cs1: 104, north: 132, dx: 0 }; // z relativas a P
+export function configureDowntown(dx) { CROSS_X = CROSS_BASE.map((x) => x + dx); DT.west = -505 + dx; DT.east = 140 + dx; DT.dx = dx; }
 const ROAD_W = 9, WALK_W = 2.6;
 
 // Fachada de edificio: pisos de 3.4 m con franjas de ventanas y antepechos. lit: ventanas encendidas al azar (noche).
@@ -126,7 +129,7 @@ export function buildDowntown(city) {
   col.add(DT.west - 1, 0, Z(30.5), DT.west, 14, Z(DT.north)); col.add(DT.east, 0, Z(30.5), DT.east + 1, 14, Z(DT.north)); col.add(DT.west, 0, Z(DT.north), DT.east, 14, Z(DT.north + 1));
   const wallM = city.carMat('dtWall', () => new THREE.MeshStandardMaterial({ map: TX.paintedWallTexture('#d8d2c4', 88), roughness: 0.9 }));
   box(0.4, 3, DT.north - 30.5, wallM, DT.west - 0.5, 1.5, Z((30.5 + DT.north) / 2)); box(0.4, 3, DT.north - 30.5, wallM, DT.east + 0.5, 1.5, Z((30.5 + DT.north) / 2));
-  city.spots.downtown = new THREE.Vector3(-200, 0, cs);
+  city.spots.downtown = new THREE.Vector3(-200 + DT.dx, 0, cs);
 }
 
 // Torre: volumen con fachada de ventanas (encendidas de noche), azotea con equipos, planta baja comercial.
@@ -143,7 +146,8 @@ function tower(city, L) {
     city.box(L.w, 4.8, L.d, stdMat('#3d444b', 0.35, 0.3), L.x, 2.4, L.z); col.addCentered(L.x, L.z, L.w, L.d, H);
     const shop = new THREE.Mesh(new THREE.PlaneGeometry(L.w - 1, 3.2), city.carMat('dtShopGlass', () => { const m = new THREE.MeshStandardMaterial({ map: TX.windowTexture(false), emissive: 0xffd8a0, emissiveMap: TX.windowTexture(true), emissiveIntensity: 0, roughness: 0.15, metalness: 0.4 }); env.register(m, 'emissiveIntensity', 0, 0.6); return m; }));
     shop.position.set(L.x, 1.8, fz + L.facing * 0.02); if (L.facing < 0) shop.rotation.y = Math.PI; g.add(shop);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(12, L.w - 2), 0.9), new THREE.MeshBasicMaterial({ map: TX.signTexture(['BANCO CEIBA', 'FARMACIA SAN RAFAEL', 'ÓPTICA VISIÓN', 'CAFÉ LA ESQUINA', 'SUPER CENTRAL', 'TIENDA GOL TICO', 'LIBRERÍA EL ESTUDIANTE', 'ZAPATERÍA EL PASO'][Math.abs(Math.round(L.x * 7 + L.z)) % 8], '#1d3557', '#ffffff', 768, 100, 'bold 54px Arial') }));
+    const A = TX.signAtlas('dt', ['BANCO CEIBA', 'FARMACIA SAN RAFAEL', 'ÓPTICA VISIÓN', 'CAFÉ LA ESQUINA', 'SUPER CENTRAL', 'TIENDA GOL TICO', 'LIBRERÍA EL ESTUDIANTE', 'ZAPATERÍA EL PASO'].map((t) => [t, '#1d3557', '#ffffff']), 'bold 54px Arial');
+    const sign = new THREE.Mesh(A.geo(Math.abs(Math.round(L.x * 7 + L.z)) % 8, Math.min(12, L.w - 2), 0.9), A.mat);
     sign.position.set(L.x, 4.1, fz + L.facing * 0.05); if (L.facing < 0) sign.rotation.y = Math.PI; g.add(sign);
   }
   // cuerpo de la torre (pisos superiores)

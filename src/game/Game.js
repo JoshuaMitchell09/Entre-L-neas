@@ -29,6 +29,11 @@ import { h } from '../ui/dom.js';
 import { Rules } from './Rules.js';
 import { PostFX } from '../gfx/PostFX.js';
 import { Atmos } from '../gfx/Atmos.js';
+import { GPS } from '../ui/GPS.js';
+import { WorldLife } from '../world/WorldLife.js';
+import { setWorldFor, DOWNTOWN_WX } from '../world/WorldMap.js';
+import { configureAvenue } from '../world/Avenue.js';
+import { configureDowntown } from '../world/Downtown.js';
 import { applyPBR } from '../gfx/PBR.js';
 import { Scenery } from '../world/Scenery.js';
 import { ViewModel } from '../player/ViewModel.js';
@@ -54,7 +59,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     setMaxAnisotropy(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(this.settings.data.fov, 1, 0.1, 2500);
+    this.camera = new THREE.PerspectiveCamera(this.settings.data.fov, 1, 0.1, 6500); // la ciudad mide más de 5 km
     this.input = new Input(canvas, this.settings);
     this.collision = new CollisionWorld();
     this.env = new Environment(this);
@@ -64,7 +69,7 @@ export class Game {
     this.missions = new MissionSystem(this); this.saves = new SaveSystem(this); this.story = new Story(this); this.rules = new Rules(this);
     this.interaction = new InteractionSystem(this); this.photoMode = new PhotoMode(this);
     this.player = new PlayerController(this); this.follow = new FollowCamera(this, this.camera);
-    this.post = new PostFX(this); this.atmos = new Atmos(this); this.scene.add(this.camera); this.viewModel = new ViewModel(this); this.liveView = new LiveView(this);
+    this.post = new PostFX(this); this.atmos = new Atmos(this); this.life = new WorldLife(this); this.gps = new GPS(this); this.scene.add(this.camera); this.viewModel = new ViewModel(this); this.liveView = new LiveView(this);
     this.phone = new Phone(this); this.crowdLife = new CrowdLife(this); this.drone = new DroneCam(this); this.travel = new Travel(this); this.recorder = new Recorder(this); this.phoneCam = new PhoneCam(this);
     this.state = 'boot'; this.clock = 15 * 60; this.time = 0; this.fps = 60; this.inEvent = false; this.cinematic = false;
     this.playerName = 'Fotógrafo'; this.profileId = null; this.menuT = 0;
@@ -124,7 +129,7 @@ export class Game {
   // ---------------- Niveles ----------------
   disposeLevel() {
     // Estado temporal de escenas: si se salió a mitad de una (preparación, seguridad, dron…), no debe quedar pegado
-    this.atmos?.clear();
+    this.atmos?.clear(); this.life?.clear();
     this.cinematic = false; this.camOverride = null; if (this.story) this.story.timers = [];
     if (this.ui.customNavRoot) { this.ui.customNavRoot.remove(); this.ui.customNavRoot = null; }
     if (this.drone?.active) this.drone.exit(); if (this.phoneCam?.active) this.phoneCam.exit();
@@ -159,6 +164,8 @@ export class Game {
     this.audio.setStadium(ev.stadium);
     this.env.configure(ev.time, ev.weather, this.stadium.lightPositions);
     onProgress(0.6, 'Construyendo la ciudad…');
+    // Mapa único: la ciudad se ubica alrededor del estadio del evento (los demás quedan en su lugar del mapa)
+    { const sh = setWorldFor(ev.stadium); configureAvenue(sh); configureDowntown(DOWNTOWN_WX - sh); }
     this.city = new City(this, this.stadium.gateZ);
     this.scenery = new Scenery(this, new THREE.Vector3(0, 0, 0), 175);
     if (!this.post.composer && this.settings.q.bloom) this.post.setup(); else this.post.configure();
@@ -169,6 +176,7 @@ export class Game {
     // Texturas PBR (relieve + rugosidad, charcos con lluvia) y atmósfera (haces de luz, halos, reflejos, partículas)
     for (const r of [this.stadium.group, this.city.group]) applyPBR(r, { wet: this.env.wet });
     this.atmos.build();
+    this.life.build();
     this.scene.add(this.player.root);
     this.player.avatar.setLensLength(this.inventory.lens.max);
   }
@@ -495,6 +503,7 @@ export class Game {
   update(dt) {
     this.time += dt; this.lastDt = dt;
     this.updateLightPool(dt);
+    this.gps?.update(dt); if (this.state === 'play' && !this.ui.screen) this.life?.update(dt);
     if ((this.state === 'hub' || this.state === 'play') && !this.arcade && this.career.mail?.sent.length) { this.mailT = (this.mailT || 0) - dt; if (this.mailT <= 0) { this.mailT = 2; this.mailCheck(); } }
     this.input.pollPad();
     if (this.input.pad && !this.padAnnounced) { this.padAnnounced = true; this.audio.start(); this.ui.toast(this.input.isPlayStation ? '🎮 Control de PlayStation conectado' : '🎮 Control conectado', 'good'); }
