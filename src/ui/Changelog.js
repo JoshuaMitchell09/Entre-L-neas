@@ -1,13 +1,15 @@
 import { h } from './dom.js';
 
 // Notas de la versión: se muestran al abrir el juego cuando hay una versión nueva (y desde «Novedades» en el menú).
-export const VERSION = '0.14.0';
+export const VERSION = '0.15.0';
 export const AUTHOR = 'MitchellsVisuals';
 export const COPYRIGHT = `© ${new Date().getFullYear()} ${AUTHOR}. Todos los derechos reservados.`;
 
 export const CHANGELOG = {
   date: 'Diciembre 2026',
   news: [
+    ['🛣️', 'La ciudad ya no es una línea recta', 'Ahora hay dos avenidas paralelas, la Avenida Central y la Avenida del Sur, unidas por ocho calles que las cruzan. Los estadios están repartidos entre las dos: para llegar a Alajuela, Irazú o Cartago hay que doblar y bajar al sur.'],
+    ['🚌', 'Rutas por toda la ciudad', 'El bus da la vuelta completa por las dos avenidas y para en cada estadio. El taxi y el Uber te buscan donde estés y te llevan por las calles hasta el estadio, y el GPS marca cada giro.'],
     ['🗺️', 'Una sola ciudad', 'Todos los estadios y los complejos de fut 5 y fut 7 están en el mismo mapa, a lo largo de la Avenida Central (más de 5 km): de Desamparados a La Sabana, pasando por tu barrio, El Centro y cada estadio. Los que no tienen partido se ven desde la calle con sus luces encendidas de noche.'],
     ['🧭', 'GPS', 'Al manejar, en el bus o en taxi/Uber aparece un mapa que gira con el rumbo, con la ruta hasta el estadio, las indicaciones de giro, la distancia y el tiempo. A pie lo abrís con G.'],
     ['🚶', 'Ciudad viva', 'Peatones en las aceras por toda la avenida, mucho más tráfico, gente en el centro comercial y en el parque. El bus recorre toda la ciudad y para en cada estadio.'],

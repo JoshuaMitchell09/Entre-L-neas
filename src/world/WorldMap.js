@@ -1,33 +1,46 @@
-// Mapa de la Gran Área Metropolitana: todos los estadios y complejos en una sola ciudad, unidos por la Avenida Central.
-// Coordenadas «mundo» en metros a lo largo de la avenida (x). El estadio del evento se construye completo en el
-// origen y todo lo demás se desplaza (x local = x mundo − desplazamiento del estadio del evento).
-export const VENUES = [
-  { id: 'fut5', x: -1500, short: 'Fut 5 La Bodega' },
-  { id: 'fut7', x: -1150, short: 'Fut 7 El Roble' },
-  { id: 'cantera', x: -450, short: 'La Cantera' },
-  { id: 'car', x: -100, short: 'Alto Rendimiento' },
-  { id: 'llano', x: 250, short: 'El Llano' },
-  { id: 'cueva', x: 1100, short: 'La Cueva' },
-  { id: 'palmas', x: 1450, short: 'Las Palmas' },
-  { id: 'alajuela', x: 1800, short: 'Alajuela' },
-  { id: 'irazu', x: 2150, short: 'Irazú' },
-  { id: 'cartago', x: 2500, short: 'Cartago' },
-  { id: 'fortaleza', x: 2850, short: 'La Fortaleza' },
-  { id: 'nacional', x: 3250, short: 'Estadio Nacional' },
+// Mapa de la Gran Área Metropolitana: todos los estadios y complejos en una sola ciudad.
+// Dos avenidas paralelas (Avenida Central y Avenida del Sur) unidas por calles que las cruzan, y El Centro al norte.
+// Coordenadas «mundo» en metros: x a lo largo de las avenidas, z = posición de la avenida (Central en 0, Sur en −520).
+// El estadio del evento se construye completo en el origen; todo lo demás se desplaza alrededor de él.
+export const AVENUES = [
+  { id: 'central', z: 0, name: 'Avenida Central' },
+  { id: 'sur', z: -520, name: 'Avenida del Sur' },
 ];
-export const VENUE_X = Object.fromEntries(VENUES.map((v) => [v.id, v.x]));
-export const HOME_WX = -800, DOWNTOWN_WX = 650, WX0 = -1760, WX1 = 3460;
-export const LOT_HALF = 175; // frente de cada estadio sobre la avenida
-// Paradas del bus (la ruta recorre toda la avenida de oeste a este)
+export const AVE = Object.fromEntries(AVENUES.map((a) => [a.id, a]));
+export const VENUES = [
+  { id: 'fut5', ave: 'central', x: -1500, short: 'Fut 5 La Bodega' },
+  { id: 'fut7', ave: 'central', x: -1100, short: 'Fut 7 El Roble' },
+  { id: 'cantera', ave: 'central', x: -400, short: 'La Cantera' },
+  { id: 'llano', ave: 'central', x: 150, short: 'El Llano' },
+  { id: 'cueva', ave: 'central', x: 800, short: 'La Cueva' },
+  { id: 'nacional', ave: 'central', x: 1500, short: 'Estadio Nacional' },
+  { id: 'car', ave: 'sur', x: -1300, short: 'Alto Rendimiento' },
+  { id: 'palmas', ave: 'sur', x: -650, short: 'Las Palmas' },
+  { id: 'alajuela', ave: 'sur', x: 0, short: 'Alajuela' },
+  { id: 'irazu', ave: 'sur', x: 650, short: 'Irazú' },
+  { id: 'cartago', ave: 'sur', x: 1300, short: 'Cartago' },
+  { id: 'fortaleza', ave: 'sur', x: 1950, short: 'La Fortaleza' },
+];
+export const VENUE = Object.fromEntries(VENUES.map((v) => [v.id, v]));
+export const HOME_WX = -760, DOWNTOWN_WX = 500, WX0 = -1760, WX1 = 2300;
+export const LOT_HALF = 175; // frente de cada estadio sobre su avenida
+// Calles que unen las dos avenidas (pasan entre los estadios de la Avenida Central); las de los extremos cierran el circuito
+export const CONNECTORS = [WX0 + 22, -1300, -720, -125, 475, 1150, 1900, WX1 - 22];
+export const CONN_NAMES = ['Calle del Oeste', 'Calle 24', 'Calle de la Iglesia', 'Calle 5', 'Calle del Mercado', 'Calle 11', 'Calle de La Sabana', 'Calle del Este'];
+// Paradas del bus (con su avenida)
 export const STOPS_W = [
-  { x: -1690, name: 'Desamparados' },
-  ...VENUES.map((v) => ({ x: v.x - 48, name: v.short, venue: v.id })),
-  { x: HOME_WX + 22, name: 'Barrio Los Ángeles' },
-  { x: -620, name: 'Iglesia' },
-  { x: 470, name: 'Mercado' },
-  { x: DOWNTOWN_WX - 20, name: 'El Centro' },
-  { x: 3000, name: 'La Sabana' },
-].sort((a, b) => a.x - b.x);
-export const world = { shift: 0, id: null };
-export function setWorldFor(stadiumId) { world.id = stadiumId; world.shift = VENUE_X[stadiumId] ?? 0; return world.shift; }
+  ...VENUES.map((v) => ({ x: v.x - 48, ave: v.ave, name: v.short, venue: v.id })),
+  { x: HOME_WX + 22, ave: 'central', name: 'Barrio Los Ángeles' },
+  { x: DOWNTOWN_WX - 20, ave: 'central', name: 'El Centro' },
+  { x: -1690, ave: 'central', name: 'Desamparados' },
+  { x: 350, ave: 'sur', name: 'Mercado del Sur' },
+];
+export const world = { shift: 0, id: null, ave: 'central', zShift: 0 };
+export function setWorldFor(stadiumId) {
+  const v = VENUE[stadiumId] || VENUES[4];
+  world.id = stadiumId; world.shift = v.x; world.ave = v.ave; world.zShift = AVE[v.ave].z;
+  return world.shift;
+}
 export const localX = (wx) => wx - world.shift;
+// Desplazamiento en z de una avenida respecto de la avenida del estadio del evento (la del evento queda en P + 10)
+export const aveDz = (aveId) => AVE[aveId].z - world.zShift;

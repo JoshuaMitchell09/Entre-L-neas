@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { AVE_X1, AVE_XE, HOME_X } from '../world/Avenue.js';
+import { AVE_X1, AVE_XE, HOME_X, AVE_Z, CONN_X } from '../world/Avenue.js';
+import { AVENUES, CONN_NAMES } from '../world/WorldMap.js';
 import { CROSS_X, DT } from '../world/Downtown.js';
 
 /*
@@ -19,11 +20,14 @@ export class GPS {
   }
   // Red de calles en coordenadas locales: segmentos [x0,z0,x1,z1]
   network() {
-    const city = this.game.city; if (!city) return [];
-    const P = city.P, av = P + 10, cs = P + (DT.cs0 + DT.cs1) / 2, segs = [];
-    const avX = [AVE_X1 + 4, ...CROSS_X.filter((x) => x > AVE_X1 && x < AVE_XE), AVE_XE - 4].sort((a, b) => a - b);
-    for (let i = 0; i < avX.length - 1; i++) segs.push([avX[i], av, avX[i + 1], av, 'Avenida Central']);
-    for (const x of CROSS_X) segs.push([x, av, x, cs, 'la transversal']);
+    const city = this.game.city; if (!city || AVE_Z.central === undefined) return [];
+    const zC = AVE_Z.central, zS = AVE_Z.sur, Pc = zC - 10, cs = Pc + (DT.cs0 + DT.cs1) / 2, segs = [];
+    for (const A of AVENUES) {
+      const z = AVE_Z[A.id], xs = [AVE_X1 + 4, ...CONN_X, ...(A.id === 'central' ? CROSS_X : []), AVE_XE - 4].filter((x) => x >= AVE_X1 + 4 && x <= AVE_XE - 4).sort((a, b) => a - b);
+      for (let i = 0; i < xs.length - 1; i++) if (xs[i + 1] - xs[i] > 0.5) segs.push([xs[i], z, xs[i + 1], z, A.name]);
+    }
+    CONN_X.forEach((x, i) => segs.push([x, zS, x, zC, CONN_NAMES[i] || 'la calle']));
+    for (const x of CROSS_X) segs.push([x, zC, x, cs, 'la transversal']);
     const csX = [DT.west + 18, ...CROSS_X, DT.east - 4].sort((a, b) => a - b);
     for (let i = 0; i < csX.length - 1; i++) segs.push([csX[i], cs, csX[i + 1], cs, 'Calle Central']);
     return segs;
@@ -31,7 +35,7 @@ export class GPS {
   destination() {
     const g = this.game, city = g.city, st = g.stadium, tr = g.travel; if (!city || !st) return null;
     const home = g.inEvent === false && g.story?.stage === 'done';
-    if (home) return { p: new THREE.Vector3(HOME_X, 0, city.P + 3), name: 'Tu casa', road: new THREE.Vector3(HOME_X, 0, city.P + 10) };
+    if (home) return { p: new THREE.Vector3(HOME_X, 0, AVE_Z.central - 7), name: 'Tu casa', road: new THREE.Vector3(HOME_X, 0, AVE_Z.central) };
     const pk = city.parking, name = st.cfg.name;
     if (tr?.mode === 'drive' && pk) { const ex = (pk.entrance.x0 + pk.entrance.x1) / 2; return { p: new THREE.Vector3(ex, 0, pk.z1 - 6), name: `${name} · parqueo`, road: new THREE.Vector3(ex, 0, city.P + 10) }; }
     return { p: new THREE.Vector3(-14, 0, city.P + 2.5), name, road: new THREE.Vector3(-14, 0, city.P + 10) };
@@ -92,7 +96,7 @@ export class GPS {
         turn = { d: acc, right: d1x * d2z - d1z * d2x > 0, last: i === R.pts.length - 2 }; break;
       }
       if (turn && turn.d < 600) { icon = turn.right ? '↪️' : '↩️'; msg = `En ${fmtD(turn.d)} doblá a la ${turn.right ? 'derecha' : 'izquierda'}${turn.last ? ` hacia ${dest.name}` : ''}`; }
-      else msg = `Seguí derecho por la Avenida Central${turn ? ` ${fmtD(turn.d)}` : ''}`;
+      else msg = `Seguí derecho${turn ? ` ${fmtD(turn.d)}` : ''}`;
     }
     this.banner.innerHTML = `<span class="ic">${icon}</span><span class="tx">${msg}</span><span class="eta">${fmtD(R.len)} · ${fmtT(etaS)}</span>`;
   }
@@ -105,8 +109,8 @@ export class GPS {
     x.fillStyle = '#18212c'; x.fillRect(0, 0, W, H);
     const poly = (pts, fill) => { x.beginPath(); pts.forEach(([a, b], i) => { const [sx, sy] = S(a, b); i ? x.lineTo(sx, sy) : x.moveTo(sx, sy); }); x.closePath(); x.fillStyle = fill; x.fill(); };
     // Manzanas a lo largo de la avenida y del Centro
-    poly([[AVE_X1, P - 13], [AVE_XE, P - 13], [AVE_XE, P], [AVE_X1, P]], '#2a3340'); poly([[AVE_X1, P + 20], [AVE_XE, P + 20], [AVE_XE, P + 31], [AVE_X1, P + 31]], '#2a3340');
-    poly([[DT.west, P + 32], [DT.east, P + 32], [DT.east, P + DT.north], [DT.west, P + DT.north]], '#263040');
+    for (const A of AVENUES) { const Pa = AVE_Z[A.id] - 10; poly([[AVE_X1, Pa - 13], [AVE_XE, Pa - 13], [AVE_XE, Pa], [AVE_X1, Pa]], '#2a3340'); poly([[AVE_X1, Pa + 20], [AVE_XE, Pa + 20], [AVE_XE, Pa + 31], [AVE_X1, Pa + 31]], '#2a3340'); }
+    { const Pc = AVE_Z.central - 10; poly([[DT.west, Pc + 32], [DT.east, Pc + 32], [DT.east, Pc + DT.north], [DT.west, Pc + DT.north]], '#263040'); }
     // Estadios y complejos
     const lbl = (wx, wz, t, col) => { const [sx, sy] = S(wx, wz); if (sx < -40 || sx > W + 40 || sy < -20 || sy > H + 20) return; x.fillStyle = col; x.font = 'bold 12px Arial'; x.textAlign = 'center'; x.fillText(t, sx, sy); };
     for (const v of city.venueShells || []) { poly([[v.x - v.halfW, v.back], [v.x + v.halfW, v.back], [v.x + v.halfW, v.front], [v.x - v.halfW, v.front]], '#33493a'); }
@@ -119,7 +123,8 @@ export class GPS {
     if (R) { x.strokeStyle = '#2ec4ff'; x.lineWidth = 6; x.shadowColor = '#2ec4ff'; x.shadowBlur = 8; x.beginPath(); R.pts.forEach((p, i) => { const [sx, sy] = S(p.x, p.z); i ? x.lineTo(sx, sy) : x.moveTo(sx, sy); }); x.stroke(); x.shadowBlur = 0; }
     // Rótulos
     for (const v of city.venueShells || []) lbl(v.x, v.front - 20, '⚽ ' + v.short, '#bfe8c8');
-    lbl(0, st.gateZ - 30, '⚽ ' + st.cfg.name, '#ffffff'); lbl(HOME_X, P - 6, '🏠 Casa', '#ffe08a'); lbl((DT.west + DT.east) / 2, P + 60, '🏙️ El Centro', '#cfd8e6');
+    lbl(0, st.gateZ - 30, '⚽ ' + st.cfg.name, '#ffffff'); lbl(HOME_X, AVE_Z.central - 16, '🏠 Casa', '#ffe08a'); lbl((DT.west + DT.east) / 2, AVE_Z.central + 50, '🏙️ El Centro', '#cfd8e6');
+    for (const A of AVENUES) lbl(pos.x + 40, AVE_Z[A.id] - 4, A.name, '#9fb3c8');
     // Destino
     const [dx, dy] = S(dest.p.x, dest.p.z); x.fillStyle = '#ff4d6d'; x.beginPath(); x.arc(dx, dy, 7, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 13px Arial'; x.fillText('🏁', dx, dy - 10);
     // Vos (flecha al centro)

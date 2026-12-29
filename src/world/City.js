@@ -5,7 +5,8 @@ import { seededRandom } from '../core/MathUtil.js';
 import { mergeStatic } from '../gfx/Merge.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShopInterior, SHOP_KINDS } from './ShopInteriors.js';
-import { buildAvenue, AVE_X1, AVE_XE } from './Avenue.js';
+import { buildAvenue, AVE_X1, AVE_XE, CONN_X, AVE_Z } from './Avenue.js';
+import { world, AVENUES } from './WorldMap.js';
 import { buildDowntown, CROSS_X } from './Downtown.js';
 
 const SHOPS = [
@@ -42,6 +43,7 @@ export class City {
   }
   buildStreet() {
     const P = this.P;
+    (this.roads ||= []).push({ x0: -171, x1: 171, z0: P + 4.6, z1: P + 15.4, ave: world.ave });
     const sn = TX.noiseNormalMap('concrete', 256, 10, 2.5, 11).clone(); sn.needsUpdate = true; sn.repeat.set(80, 2);
     const walk = new THREE.MeshStandardMaterial({ map: TX.sidewalkTexture([75, 2]), normalMap: sn, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.9 });
     const walk2 = new THREE.MeshStandardMaterial({ map: TX.sidewalkTexture([75, 2]), roughness: 0.9 });
@@ -104,7 +106,7 @@ export class City {
     for (let x = -165; x < 165;) {
       let w = 8 + Math.floor(this.rnd() * 8); const h = this.rnd() > 0.7 ? 7 : 4.2, d = 10;
       // Calles transversales hacia el Centro: la fila de locales se corta donde pasan
-      const gap = CROSS_X.find((c) => c > -170 && x < c + 7.2 && x + w > c - 7.2);
+      const gap = this.northGaps().find((c) => c > -170 && x < c + 7.2 && x + w > c - 7.2);
       if (gap !== undefined) { const room = gap - 7.2 - x; if (room < 4) { x = gap + 7.2; continue; } w = room; }
       const shop = this.rnd() > 0.35 ? SHOPS[si++ % SHOPS.length] : null;
       this.building(x + w / 2, P + 20 + 0.5 + d / 2, w - 0.2, d, h, -1, shop, shop ? shop[3] : HOUSE_COLORS[Math.floor(this.rnd() * HOUSE_COLORS.length)]);
@@ -337,6 +339,8 @@ export class City {
   }
   // Materiales compartidos por color: los carros parqueados se fusionan entre sí y los que se mueven
   // quedan en ~5 mallas en lugar de ~12.
+  // Calles que salen hacia el norte desde la calle del estadio (las del Centro o las que unen con la otra avenida)
+  northGaps() { return world.ave === 'central' ? CROSS_X : CONN_X; }
   carMat(key, make) { this.carMats ||= new Map(); if (!this.carMats.has(key)) this.carMats.set(key, make()); return this.carMats.get(key); }
   makeCar(color, bus = false) {
     const g = this.makeCarRaw(color, bus);
@@ -384,20 +388,23 @@ export class City {
       this.col.addCentered(x, P + 14.8, 4.3, 1.9, 1.5);
     }
     // Tráfico en movimiento (dos carriles) por toda la avenida, desde el barrio hasta el estadio
-    const nCars = Math.min(70, Math.round((AVE_XE - AVE_X1) / 75));
-    for (let i = 0; i < nCars; i++) {
-      const dir = i % 2 ? 1 : -1, bus = false;
-      const c = this.makeCar(CAR_COLORS[i % CAR_COLORS.length], bus);
-      c.position.set(AVE_X1 + 20 + i * ((AVE_XE - AVE_X1 - 40) / nCars), 0, P + 10 + (dir > 0 ? -2.8 : 2.8) * 1);
-      c.rotation.y = dir > 0 ? 0 : Math.PI;
-      this.cars.push({ obj: c, dir, speed: bus ? 8 : 10 + this.rnd() * 5, v: 0, lane: P + 10 - dir * 2.8, honk: 0 });
-      c.position.z = P + 10 - dir * 2.8;
+    // Tráfico en las dos avenidas (carril derecho en cada sentido)
+    const nCars = Math.min(44, Math.round((AVE_XE - AVE_X1) / 90));
+    for (const A of AVENUES) {
+      const az = AVE_Z[A.id] ?? P + 10;
+      for (let i = 0; i < nCars; i++) {
+        const dir = i % 2 ? 1 : -1, bus = false;
+        const c = this.makeCar(CAR_COLORS[(i + A.id.length) % CAR_COLORS.length], bus);
+        c.position.set(AVE_X1 + 20 + i * ((AVE_XE - AVE_X1 - 40) / nCars), 0, az - dir * 2.8);
+        c.rotation.y = dir > 0 ? 0 : Math.PI;
+        this.cars.push({ obj: c, dir, speed: bus ? 8 : 10 + this.rnd() * 5, v: 0, lane: az - dir * 2.8, ave: az, honk: 0 });
+      }
     }
   }
   bounds() {
     const P = this.P;
     this.col.add(-175, 0, this.gz, -168, 10, P - 0.6); this.col.add(168, 0, this.gz, 175, 10, P - 0.6);
-    { let a = -175; for (const c of [...CROSS_X.filter((c) => c > -175 && c < 175), 175 + 7.2]) { const b = Math.min(175, c - 7.2); if (b > a) this.col.add(a, 0, P + 20.4, b, 10, P + 22); a = c + 7.2; } }
+    { let a = -175; for (const c of [...this.northGaps().filter((c) => c > -175 && c < 175), 175 + 7.2]) { const b = Math.min(175, c - 7.2); if (b > a) this.col.add(a, 0, P + 20.4, b, 10, P + 22); a = c + 7.2; } }
   }
   update(dt, playerPos, audio) {
     // Aguja del parqueo: sube cuando se acerca tu carro (o un taxi/Uber) a la entrada
@@ -425,18 +432,18 @@ export class City {
       let target = c.speed;
       // Detenerse si el jugador está en la calzada delante del carro (o en el paso peatonal)
       const ahead = (playerPos.x - c.obj.position.x) * c.dir;
-      const onRoad = !this.game.travel?.mode && playerPos.z > this.P + 4 && playerPos.z < this.P + 16;
+      const onRoad = !this.game.travel?.mode && Math.abs(playerPos.z - c.ave) < 6;
       const inLane = Math.abs(playerPos.z - c.lane) < 2.4;
       if (onRoad && inLane && ahead > 0 && ahead < 16) { target = 0; if (ahead < 9 && c.honk <= 0 && audio) { audio.honk(c.obj.position); c.honk = 6; } }
       // El carro del fotógrafo (o un taxi/Uber/bus) también es un obstáculo para el tráfico
       for (const o of [this.game.travel?.car, this.game.travel?.bus, this.game.travel?.ride]) if (o) { const d = (o.pos.x - c.obj.position.x) * c.dir; if (Math.abs(o.pos.z - c.lane) < 1.8 && d > 0 && d < 12 + (o.L || 4)) target = Math.min(target, Math.max(0, (o.v || 0) * 0.8)); }
       // Respetar distancia con el carro de adelante
-      for (const o of this.cars) if (o !== c && o.dir === c.dir) { const d = (o.obj.position.x - c.obj.position.x) * c.dir; if (d > 0 && d < 10 + (o.obj.userData.L || 4)) target = Math.min(target, o.v * 0.8); }
+      for (const o of this.cars) if (o !== c && o.dir === c.dir && o.ave === c.ave) { const d = (o.obj.position.x - c.obj.position.x) * c.dir; if (d > 0 && d < 10 + (o.obj.userData.L || 4)) target = Math.min(target, o.v * 0.8); }
       c.honk -= dt;
       c.v += Math.max(-12 * dt, Math.min(4 * dt, target - c.v));
       c.obj.position.x += c.v * c.dir * dt;
       if (c.obj.position.x > AVE_XE - 5) c.obj.position.x = AVE_X1 + 5; if (c.obj.position.x < AVE_X1 + 5) c.obj.position.x = AVE_XE - 5;
-      c.obj.visible = Math.abs(c.obj.position.x - playerPos.x) < 420;
+      c.obj.visible = Math.abs(c.obj.position.x - playerPos.x) < 420 && Math.abs(c.lane - playerPos.z) < 420;
     }
   }
 }
