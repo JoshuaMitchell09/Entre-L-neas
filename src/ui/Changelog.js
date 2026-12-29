@@ -41,11 +41,11 @@ export const CHANGELOG = {
     ['🎮', 'Menú nuevo', 'Menú principal estilo consola con una cámara réflex 3D sobre el césped del estadio de noche.'],
     ['🏆', 'Copa Centroamericana', 'Acreditación especial de la copa y rivales de toda la región.'],
     ['⭐', 'Fotógrafo oficial', 'Cuando el fotógrafo del club se enferma: acceso a vestuarios, palco VIP y todo el estadio.'],
-    ['🚩', 'Fuera de juego', 'Los asistentes levantan la bandera y el árbitro pita el fuera de lugar.'],
     ['🅿️', 'Parqueo de prensa', 'Parqueo con aguja para los fotógrafos; la acreditación se recoge adentro.'],
     ['📱', 'Grabar con el celular', 'Videos en horizontal o vertical para presentar tus mejores tomas.'],
   ],
   fixes: [
+    'Los partidos ahora tienen solo el árbitro central: se quitaron los asistentes de línea y el fuera de juego.',
     'Se quitaron unos rectángulos grises que aparecían junto a los focos con la calidad Alta (sombreado ambiental).',
     'Los partidos con lluvia ya no muestran un reflejo blanco gigante en el centro de la cancha.',
     'El cielo de día ya no se ve blanco lechoso y las montañas ya no son siluetas planas.',
