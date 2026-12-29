@@ -109,6 +109,8 @@ export class Story {
       k.mapLabel = sh.name; shopNPCs.push([sh, k]);
       for (const seat of sh.seats) if (Math.random() < (sh.kind === 'bar' ? 0.55 : 0.4)) add(city.group, { name: 'Cliente', look: randomFan(Math.random() < 0.6 ? home : away), pos: seat.pos.clone().setY(0), yaw: seat.yaw, idle: seat.bar ? 'loco' : 'sit', chatty: 0.8 });
     }
+    // El Centro: gente en el centro comercial, el hotel, la torre y el parque
+    for (const sp of city.idleSpots || []) add(city.group, { name: sp.name || 'Vecino', look: randomFan(Math.random() < 0.5 ? home : away), pos: sp.pos.clone(), yaw: sp.yaw, idle: sp.idle || 'loco', chatty: 0.6 });
     // Zona de comidas del estadio: vendedores en cada puesto y aficionados comiendo
     const stallNPCs = [];
     for (const fs of st.foodStalls || []) {

@@ -6,6 +6,7 @@ import { mergeStatic } from '../gfx/Merge.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildShopInterior, SHOP_KINDS } from './ShopInteriors.js';
 import { buildAvenue, AVE_X1 } from './Avenue.js';
+import { buildDowntown, CROSS_X } from './Downtown.js';
 
 const SHOPS = [
   ['Soda La Bendición', '#f6d55c', '#7a2e00', '#e9d8a6'], ['Pulpería El Carmen', '#2a9d8f', '#ffffff', '#f4a261'],
@@ -25,7 +26,7 @@ export class City {
     this.rnd = seededRandom(42);
     this.cars = []; this.spots = {}; this.lamps = []; this.vendorSpots = []; this.shops = [];
     this.night = game.env.time === 'night';
-    this.buildGround(); this.buildStreet(); this.buildBuildings(); buildAvenue(this); if (game.stadium?.cfg?.open) this.buildOpenLot(); else { this.buildPlaza(); this.buildParking(); } this.buildProps(); this.buildCars(); this.bounds();
+    this.buildGround(); this.buildStreet(); this.buildBuildings(); buildAvenue(this); buildDowntown(this); if (game.stadium?.cfg?.open) this.buildOpenLot(); else { this.buildPlaza(); this.buildParking(); } this.buildProps(); this.buildCars(); this.bounds();
     // Luz compartida de interiores (se crea desde el inicio para no recompilar materiales al entrar)
     if (this.shops.length) { this.shopLight = new THREE.PointLight(0xfff0d8, 0, 13, 1.4); this.group.add(this.shopLight); }
     for (const c of this.cars) c.obj.userData.noMerge = true;
@@ -101,7 +102,10 @@ export class City {
     const P = this.P; let si = 0;
     // Lado norte (frente al estadio): fila continua
     for (let x = -165; x < 165;) {
-      const w = 8 + Math.floor(this.rnd() * 8), h = this.rnd() > 0.7 ? 7 : 4.2, d = 10;
+      let w = 8 + Math.floor(this.rnd() * 8); const h = this.rnd() > 0.7 ? 7 : 4.2, d = 10;
+      // Calles transversales hacia el Centro: la fila de locales se corta donde pasan
+      const gap = CROSS_X.find((c) => c > -170 && x < c + 7.2 && x + w > c - 7.2);
+      if (gap !== undefined) { const room = gap - 7.2 - x; if (room < 4) { x = gap + 7.2; continue; } w = room; }
       const shop = this.rnd() > 0.35 ? SHOPS[si++ % SHOPS.length] : null;
       this.building(x + w / 2, P + 20 + 0.5 + d / 2, w - 0.2, d, h, -1, shop, shop ? shop[3] : HOUSE_COLORS[Math.floor(this.rnd() * HOUSE_COLORS.length)]);
       x += w;
@@ -392,7 +396,7 @@ export class City {
   bounds() {
     const P = this.P;
     this.col.add(-175, 0, this.gz, -168, 10, P - 0.6); this.col.add(168, 0, this.gz, 175, 10, P + 40);
-    this.col.add(-175, 0, P + 20.4, 175, 10, P + 22);
+    { let a = -175; for (const c of [...CROSS_X.filter((c) => c > -175 && c < 175), 175 + 7.2]) { const b = Math.min(175, c - 7.2); if (b > a) this.col.add(a, 0, P + 20.4, b, 10, P + 22); a = c + 7.2; } }
   }
   update(dt, playerPos, audio) {
     // Aguja del parqueo: sube cuando se acerca tu carro (o un taxi/Uber) a la entrada

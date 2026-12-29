@@ -1,13 +1,19 @@
 import { h } from './dom.js';
 
 // Notas de la versión: se muestran al abrir el juego cuando hay una versión nueva (y desde «Novedades» en el menú).
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 export const AUTHOR = 'MitchellsVisuals';
 export const COPYRIGHT = `© ${new Date().getFullYear()} ${AUTHOR}. Todos los derechos reservados.`;
 
 export const CHANGELOG = {
   date: 'Diciembre 2026',
   news: [
+    ['🏙️', 'El Centro', 'La ciudad ya no es una sola avenida: calles transversales, la Calle Central, cuadras con edificios altos (oficinas, apartamentos, hotel), parqueos públicos y el Parque Central con fuente y kiosko.'],
+    ['🚪', 'Edificios que se recorren', 'Entrá al Centro Comercial Plaza del Este, al lobby del Hotel Gran Sabana y a la Torre Ascenso Total.'],
+    ['🙂', 'Personajes nuevos', 'Más volumen en el cuerpo, cara definida (ojos con iris, cejas, nariz y labios), pelo que sigue la forma de la cabeza y articulaciones que se doblan suaves. Caminan moviendo la cadera y los hombros, y al estar parados cambian el peso de pie y miran alrededor.'],
+    ['⚽', 'Complejo de fut 7 de barrio', 'Portón en la tapia, parqueo de piedra suelta y las canchas de fut 7 y fut 5 al frente, con soda, baños y graderías de cemento.'],
+    ['⏭️', 'Saltarse el inicio', 'Al crear la carrera podés empezar desde las mejengas, en la Segunda División o directo en la Primera.'],
+    ['🎞️', 'Capas de efectos', 'Ajustes → Gráficos → Comparar capas: el mismo instante en franjas, de la base al color de cine. Además: gotas de lluvia en la lente, destello horizontal en los focos y lluvia que se ilumina en los haces de luz.'],
     ['🔦', 'Luz volumétrica', 'Los focos del estadio y los faroles de la calle proyectan haces de luz con neblina y polvo que se mueve. Con lluvia o nublado los haces se ven más densos. De día, rayos de sol cuando mirás hacia el sol.'],
     ['✨', 'Brillo y destellos', 'Halos en los faroles y destellos de lente (sol y torres de focos), como en una cámara de verdad.'],
     ['💧', 'Reflejos', 'Con lluvia el asfalto, las aceras y el concreto se mojan: charcos que reflejan el cielo y reflejos alargados de cada farol en el piso.'],

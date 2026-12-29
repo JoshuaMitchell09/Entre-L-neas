@@ -58,8 +58,9 @@ export function buildAvenue(city) {
       const nearGap = gaps.some((gx) => Math.abs(xc - gx) < w / 2 + 4);
       const home = facing > 0 && Math.abs(xc - HOME_X) < w / 2 + 9;
       const stop = facing > 0 && BUS_STOPS.some((b) => Math.abs(xc - b.x) < 3 && b.x < AVE_X0);
-      if (nearGap) { // calle lateral cerrada al fondo
-        city.box(8, 3, 0.3, walls[0], xc, 1.5, facing < 0 ? zc + depth / 2 : zc - depth / 2); col.addCentered(xc, facing < 0 ? zc + depth / 2 : zc - depth / 2, 8, 0.3, 3);
+      if (nearGap) { // calle lateral: hacia el norte sigue hasta el Centro; hacia el sur queda cerrada al fondo
+        const through = facing < 0 && Math.abs(gaps.find((gx) => Math.abs(xc - gx) < w / 2 + 4) - -390) < 100;
+        if (!through) { city.box(8, 3, 0.3, walls[0], xc, 1.5, facing < 0 ? zc + depth / 2 : zc - depth / 2); col.addCentered(xc, facing < 0 ? zc + depth / 2 : zc - depth / 2, 8, 0.3, 3); }
         city.plane(8, depth, road, xc, 0.002, zc);
       } else if (!home && !stop) {
         const h = rnd() < 0.25 ? 9 + rnd() * 6 : rnd() < 0.5 ? 6.5 : 4.2;
@@ -120,5 +121,5 @@ export function buildAvenue(city) {
   city.spots.home = new THREE.Vector3(hx - 2.5, 0, P + 1.6);
   city.spots.homeCar = new THREE.Vector3(hx + 4, 0, P + 5.6);
   // Límites: no se puede salir por detrás de los edificios
-  col.add(AVE_X1, 0, P - 26, AVE_X0, 12, P - 24); col.add(AVE_X1, 0, P + 36, AVE_X0, 12, P + 38);
+  col.add(AVE_X1, 0, P - 26, AVE_X0, 12, P - 24); col.add(AVE_X1, 0, P + 36, -505, 12, P + 38); // detrás de la fila norte, desde x=-505 empieza el Centro
 }

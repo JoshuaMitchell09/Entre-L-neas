@@ -57,7 +57,7 @@ export class Scenery {
     let n = 0, t = 0;
     // Zonas ocupadas por la ciudad: calle y plaza del estadio + la avenida hasta el barrio (con margen)
     const P = this.game.city?.P ?? 97, gz = this.game.city?.gz ?? 63;
-    const busy = (x, z, m = 0) => (z > gz - 5 - m && z < P + 60 + m && x > -840 - m && x < 240 + m);
+    const busy = (x, z, m = 0) => (z > gz - 5 - m && z < P + 150 + m && x > -840 - m && x < 240 + m); // incluye el Centro
     let guard = 0;
     while (n < N && guard++ < N * 20) {
       const a = rnd() * Math.PI * 2, r = keepOut + 40 + Math.pow(rnd(), 0.7) * 1050;
