@@ -155,7 +155,7 @@ export class Travel {
       c.pos.x += Math.cos(c.yaw) * c.v * dt; c.pos.z -= Math.sin(c.yaw) * c.v * dt;
       // Mantenerse en la calle; chocar con el tráfico
       const zl = P + 4.6, zh = P + 15.4, pk = city.parking;
-      const inRoad = c.pos.z >= zl && c.pos.z <= zh && c.pos.x >= AVE_X1 + 3 && c.pos.x <= 165;
+      const inRoad = (c.pos.z >= zl && c.pos.z <= zh && c.pos.x >= AVE_X1 + 3 && c.pos.x <= 165) || (city.roads || []).some((r) => c.pos.x > r.x0 && c.pos.x < r.x1 && c.pos.z > r.z0 && c.pos.z < r.z1);
       const inDrive = pk && c.pos.x > pk.entrance.x0 + 0.9 && c.pos.x < pk.entrance.x1 - 0.9 && c.pos.z > pk.z1 - 1.5 && c.pos.z < zl + 0.5;
       const inLot = pk && c.pos.x > pk.x0 + 1.2 && c.pos.x < pk.x1 - 1.2 && c.pos.z > pk.z0 + 1.2 && c.pos.z < pk.z1 - 0.4;
       if (!inRoad && !inDrive && !inLot) {
