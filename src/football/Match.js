@@ -73,7 +73,9 @@ export class Match {
     this.ars = [{ h: mk('#f2e600'), pos: new THREE.Vector3(20, 0, -HW - 0.8), vel: new THREE.Vector3(), yaw: 0, kind: 'referee', side: 1, name: 'Asistente' },
       { h: mk('#f2e600'), pos: new THREE.Vector3(-20, 0, HW + 0.8), vel: new THREE.Vector3(), yaw: Math.PI, kind: 'referee', side: -1, name: 'Asistente' }];
     for (const o of [this.ref, ...this.ars]) { this.scene.add(o.h.root); o.h.root.position.copy(o.pos); }
-    if (this.small) for (const a of this.ars) a.h.root.visible = false;
+    // Solo árbitro central: sin asistentes de línea ni fuera de juego
+    this.noARs = true;
+    if (this.small || this.noARs) for (const a of this.ars) a.h.root.visible = false;
     // Banderines de los asistentes (cuadros rojos y amarillos)
     const fc = document.createElement('canvas'); fc.width = fc.height = 32; const fx = fc.getContext('2d');
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { fx.fillStyle = (i + j) % 2 ? '#ffd400' : '#e01b24'; fx.fillRect(i * 8, j * 8, 8, 8); }
@@ -527,7 +529,7 @@ export class Match {
       if (k.kind !== 'clear' && Math.random() < 0.5) this.logEvent('pase', [p, k.extra.target].filter(Boolean), p.pos, { team: p.team });
       // Fuera de juego: se juzga en el momento del pase (no en saques de banda, esquina ni de meta)
       const recv = k.extra.target;
-      if (recv && !this.small && this.phase === 'play' && this.time - (this.restartExecAt ?? -9) > 0.6 && this.time - (this.lastOffside ?? -99) > 20) {
+      if (recv && !this.small && !this.noARs && this.phase === 'play' && this.time - (this.restartExecAt ?? -9) > 0.6 && this.time - (this.lastOffside ?? -99) > 20) {
         let m = this.offsideMargin(p, recv);
         // El delantero a veces arranca antes de tiempo: si está cerca de la línea, queda adelantado al salir el pase
         const raw = this.lineGap(p, recv);
@@ -986,7 +988,7 @@ export class Match {
     if (this.phase === 'warmup') { r.pos.set(0, 0, -HW - 2); }
     r.h.root.position.copy(r.pos); r.h.root.rotation.y = r.yaw; r.h.update(dt, r.vel.length());
     for (const a of this.ars) {
-      if (this.small) { a.h.root.visible = false; continue; }
+      if (this.small || this.noARs) { a.h.root.visible = false; continue; }
       const ax = clamp(b.x, a.side > 0 ? 0 : -HL, a.side > 0 ? HL : 0);
       const dd = ax - a.pos.x; a.vel.set(Math.sign(dd) * Math.min(5, Math.abs(dd)), 0, 0);
       a.pos.addScaledVector(a.vel, dt);
@@ -1016,7 +1018,7 @@ export class Match {
   subjects() {
     const out = [];
     for (const p of this.all) if (!p.sentOff || p.mode === 'leaving') if (p.root.visible) out.push({ kind: 'player', ref: p, h: p.h, pos: p.pos, vel: p.vel, team: p.team, number: p.number, name: p.name, role: p.role, anim: p.anim, hasBall: this.ball.owner === p, teamName: p.teamData.name });
-    for (const o of [this.ref, ...this.ars]) out.push({ kind: 'referee', ref: o, h: o.h, pos: o.pos, vel: o.vel, name: o.name, anim: o.h.state });
+    for (const o of [this.ref, ...this.ars]) if (o.h.root.visible) out.push({ kind: 'referee', ref: o, h: o.h, pos: o.pos, vel: o.vel, name: o.name, anim: o.h.state });
     for (const n of this.bench) if (n.kind === 'coach') out.push({ kind: 'coach', ref: n, h: n.h, pos: n.pos, vel: n.vel, team: n.team, name: n.name, anim: n.h.state });
     return out;
   }
@@ -1025,7 +1027,7 @@ export class Match {
     const list = [];
     for (const p of this.all) if (p.root.visible) list.push({ obj: p.root, vel: p.vel });
     list.push({ obj: this.ball.mesh, vel: this.ball.vel });
-    for (const o of [this.ref, ...this.ars]) list.push({ obj: o.h.root, vel: o.vel });
+    for (const o of [this.ref, ...this.ars]) if (o.h.root.visible) list.push({ obj: o.h.root, vel: o.vel });
     return list;
   }
   dispose() {
