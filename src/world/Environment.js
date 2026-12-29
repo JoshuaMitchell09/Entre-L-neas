@@ -227,6 +227,7 @@ export class Environment {
     this.sun.target.position.copy(c);
     this.sun.position.copy(c).addScaledVector(this.sunDir, 200);
     this.clouds.rotation.y = time * 0.002;
+    this.sky.position.copy(cameraPos); this.clouds.position.set(cameraPos.x, 0, cameraPos.z); // el cielo acompaña a la cámara por toda la ciudad
     this.nightSky.position.copy(cameraPos); this.stars.position.copy(cameraPos);
     if (this.rain) { this.rain.material.uniforms.uTime.value = time; this.rain.material.uniforms.uCenter.value.copy(cameraPos); }
   }

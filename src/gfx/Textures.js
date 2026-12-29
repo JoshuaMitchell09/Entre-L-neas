@@ -340,6 +340,17 @@ export function glowSprite(color = '#ffffff') {
   });
 }
 export { makeCanvas, toTex };
+// Atlas de letreros: todos los rótulos en una sola textura (un solo material => se fusionan en pocos draw calls).
+// list: [[texto, fondo, tinta], ...]. Devuelve { mat, geo(i, w, h) } donde geo usa la fila i del atlas.
+export function signAtlas(key, list, font = 'bold 56px Georgia, serif') {
+  return cached('atlas' + key, () => {
+    const RW = 768, RH = 110, c = makeCanvas(RW, RH * list.length), x = c.getContext('2d');
+    list.forEach(([t, bg, fg], i) => x.drawImage(signTexture(t, bg, fg || '#ffffff', RW, RH, font).image, 0, i * RH));
+    const tex = toTex(c, { wrap: false }), mat = new THREE.MeshBasicMaterial({ map: tex }), n = list.length;
+    const geo = (i, w, h) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (i + 1 - uv.getY(k)) / n); uv.needsUpdate = true; return g; };
+    return { mat, geo, n };
+  });
+}
 
 // ---------- Fotorrealismo: ruido fractal, nubes y mapas de normales ----------
 function valueNoise2D(seed) {

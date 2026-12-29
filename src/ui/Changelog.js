@@ -1,13 +1,17 @@
 import { h } from './dom.js';
 
 // Notas de la versión: se muestran al abrir el juego cuando hay una versión nueva (y desde «Novedades» en el menú).
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 export const AUTHOR = 'MitchellsVisuals';
 export const COPYRIGHT = `© ${new Date().getFullYear()} ${AUTHOR}. Todos los derechos reservados.`;
 
 export const CHANGELOG = {
   date: 'Diciembre 2026',
   news: [
+    ['🗺️', 'Una sola ciudad', 'Todos los estadios y los complejos de fut 5 y fut 7 están en el mismo mapa, a lo largo de la Avenida Central (más de 5 km): de Desamparados a La Sabana, pasando por tu barrio, El Centro y cada estadio. Los que no tienen partido se ven desde la calle con sus luces encendidas de noche.'],
+    ['🧭', 'GPS', 'Al manejar, en el bus o en taxi/Uber aparece un mapa que gira con el rumbo, con la ruta hasta el estadio, las indicaciones de giro, la distancia y el tiempo. A pie lo abrís con G.'],
+    ['🚶', 'Ciudad viva', 'Peatones en las aceras por toda la avenida, mucho más tráfico, gente en el centro comercial y en el parque. El bus recorre toda la ciudad y para en cada estadio.'],
+    ['⚡', 'Más fluido', 'Lo que está lejos no se dibuja (la niebla ya lo tapa), los letreros comparten una sola textura y los bloques de la ciudad se agrupan para gastar menos.'],
     ['🏙️', 'El Centro', 'La ciudad ya no es una sola avenida: calles transversales, la Calle Central, cuadras con edificios altos (oficinas, apartamentos, hotel), parqueos públicos y el Parque Central con fuente y kiosko.'],
     ['🚪', 'Edificios que se recorren', 'Entrá al Centro Comercial Plaza del Este, al lobby del Hotel Gran Sabana y a la Torre Ascenso Total.'],
     ['🙂', 'Personajes nuevos', 'Más volumen en el cuerpo, cara definida (ojos con iris, cejas, nariz y labios), pelo que sigue la forma de la cabeza y articulaciones que se doblan suaves. Caminan moviendo la cadera y los hombros, y al estar parados cambian el peso de pie y miran alrededor.'],
