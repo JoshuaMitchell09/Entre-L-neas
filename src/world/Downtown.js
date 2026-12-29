@@ -42,7 +42,7 @@ const STYLES = [
 ];
 
 export function buildDowntown(city) {
-  const g = city.group, col = city.col, P = city.P, env = city.game.env, rnd = city.rnd;
+  const g = city.group, col = city.col, P = city.aveZ ? city.aveZ.central - 10 : city.P, env = city.game.env, rnd = city.rnd; // El Centro está al norte de la Avenida Central
   const Z = (dz) => P + dz;
   city.roads ||= []; city.idleSpots ||= []; city.lampHeads ||= [];
   const road = city.carMat('dtRoad', () => new THREE.MeshStandardMaterial({ map: TX.asphaltTexture([4, 20]), roughness: env.wet ? 0.3 : 0.85 }));

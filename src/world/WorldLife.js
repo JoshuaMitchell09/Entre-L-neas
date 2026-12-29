@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { NPC, randomFan } from '../npc/NPC.js';
 import { TEAMS } from '../football/Teams.js';
-import { AVE_X1, AVE_XE } from './Avenue.js';
+import { AVE_X1, AVE_XE, CONN_X, nearestAve } from './Avenue.js';
 
 /*
  * Ciudad viva y fluida:
@@ -42,15 +42,24 @@ export class WorldLife {
     for (const w of this.walkers) {
       const d = w.pos.x - ref.x;
       // Reaparecer delante cuando quedan lejos (o al final de su caminata)
-      if (Math.abs(d) > 170 || !w.route) {
-        const ahead = g.travel?.vehicle ? Math.sign(Math.cos(g.travel.vehicle.yaw)) || 1 : (Math.random() < 0.5 ? -1 : 1);
-        const nx = Math.min(AVE_XE - 10, Math.max(AVE_X1 + 10, ref.x + ahead * (60 + Math.random() * 100)));
-        w.pos.set(nx, 0, Math.random() < 0.5 ? P + 2.2 + (Math.random() - 0.5) * 1.4 : P + 17.8 + (Math.random() - 0.5) * 1.4);
-        w.dir = Math.random() < 0.5 ? -1 : 1; w.route = [new THREE.Vector3(nx + w.dir * 400, 0, w.pos.z)]; w.ri = 0; w.wait = Math.random() < 0.15 ? 3 + Math.random() * 6 : 0;
+      if (Math.abs(d) > 170 || Math.abs(w.pos.z - ref.z) > 170 || !w.route) {
+        // Reaparece en la acera de la avenida más cercana (o de la calle transversal si vas por una)
+        const na = nearestAve(ref.z), cx = CONN_X.reduce((a, c) => (Math.abs(c - ref.x) < Math.abs(a - ref.x) ? c : a), CONN_X[0]);
+        const v = g.travel?.vehicle, fx = v ? Math.cos(v.yaw) : 0, fz = v ? -Math.sin(v.yaw) : 0;
+        if (na && na.d > 30 && Math.abs(cx - ref.x) < 40) {
+          const nz = ref.z + (Math.sign(fz) || (Math.random() < 0.5 ? -1 : 1)) * (50 + Math.random() * 90), sx = cx + (Math.random() < 0.5 ? -5.8 : 5.8) + (Math.random() - 0.5);
+          w.pos.set(sx, 0, nz); w.dir = Math.random() < 0.5 ? -1 : 1; w.route = [new THREE.Vector3(sx, 0, nz + w.dir * 300)];
+        } else {
+          const az = na ? na.z : P + 10, ahead = Math.sign(fx) || (Math.random() < 0.5 ? -1 : 1);
+          const nx = Math.min(AVE_XE - 10, Math.max(AVE_X1 + 10, ref.x + ahead * (60 + Math.random() * 100)));
+          w.pos.set(nx, 0, (Math.random() < 0.5 ? az - 7.8 : az + 7.8) + (Math.random() - 0.5) * 1.4);
+          w.dir = Math.random() < 0.5 ? -1 : 1; w.route = [new THREE.Vector3(nx + w.dir * 400, 0, w.pos.z)];
+        }
+        w.ri = 0; w.wait = Math.random() < 0.15 ? 3 + Math.random() * 6 : 0;
       }
       const near = Math.abs(w.pos.x - ref.x) < 120 && Math.abs(w.pos.z - ref.z) < 90;
       w.root.visible = near;
-      if (near) w.update(dt, g.player.pos); else w.pos.x += w.dir * w.speed * dt;
+      if (near) w.update(dt, g.player.pos);
     }
     // Recorte por distancia (cada medio segundo)
     this.cullT -= dt; if (this.cullT > 0) return; this.cullT = 0.5;

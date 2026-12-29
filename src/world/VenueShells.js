@@ -11,9 +11,9 @@ const M = {};
 const mat = (k, f) => (M[k] ||= f());
 export function clearShellCache() { for (const k in M) delete M[k]; }
 
-export function buildVenueShell(city, cfg, x) {
-  const g = city.group, col = city.col, P = city.P, env = city.game.env;
-  if (cfg.pitch) return miniShell(city, cfg, x);
+export function buildVenueShell(city, cfg, x, P = city.P) {
+  const g = city.group, col = city.col, env = city.game.env;
+  if (cfg.pitch) return miniShell(city, cfg, x, P);
   const big = cfg.capacity > 15000, H = Math.min(26, cfg.facadeH || (big ? 18 : 13)), halfW = Math.min(150, 63.5 + Math.max(cfg.endRows || 0, cfg.eastRows || 0) * (cfg.rowDepth || 0.8) + 8);
   const depth = 87 + ((cfg.nearRows || 0) + (cfg.farRows || 0)) * (cfg.rowDepth || 0.8) + 16, front = P - 30, back = front - depth, cz = (front + back) / 2;
   const facM = mat('fac' + cfg.facade + cfg.facadeBand, () => { const m = new THREE.MeshStandardMaterial({ map: TX.paintedWallTexture(cfg.facade || '#d9d2c3', 61, { band: cfg.facadeBand || '#c8102e' }), roughness: 0.85 }); m.map.repeat.set(8, 1); return m; });
@@ -55,8 +55,8 @@ export function buildVenueShell(city, cfg, x) {
 }
 
 // Complejo de fut 5 / fut 7 lejano: tapia con portón, canchas sintéticas, malla y postes de luz.
-function miniShell(city, cfg, x) {
-  const g = city.group, col = city.col, P = city.P, env = city.game.env;
+function miniShell(city, cfg, x, P) {
+  const g = city.group, col = city.col, env = city.game.env;
   const zf = P - 0.6, back = zf - 95;
   const wallM = mat('tapia' + cfg.facadeBand, () => { const m = new THREE.MeshStandardMaterial({ map: TX.paintedWallTexture(cfg.facade || '#eef0ea', 63, { band: cfg.facadeBand || '#0f5132' }), roughness: 0.9 }); m.map.repeat.set(6, 1); return m; });
   for (const [a, b] of [[x - 70, x - 4.2], [x + 4.2, x + 70]]) { city.box(b - a, 2.2, 0.25, wallM, (a + b) / 2, 1.1, zf); col.add(a, 0, zf - 0.15, b, 3, zf + 0.15); }
